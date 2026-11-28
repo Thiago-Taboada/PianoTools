@@ -1,22 +1,43 @@
 :root {
-  --bg: #0f0e0c;
-  --panel: #181714;
-  --ink: #f4efe4;
-  --muted: #b7b0a3;
-  --line: rgba(232, 214, 168, 0.16);
-  --accent: #e2b54a;
-  --shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
-  --font-display: 'Fraunces', Georgia, serif;
-  --font-body: 'Outfit', system-ui, sans-serif;
+  /* Panel de piano de escenario: chasis oscuro, LED naranja, pantalla LCD. */
+  --bg: #121314;
+  --panel: #1b1c1e;
+  --field: #0c0d0e;
+  --ink: #e9eaec;
+  --muted: #9a9da3;
+  --line: rgba(255, 255, 255, 0.1);
+  --accent: #ff8a1f;
+  --accent-on: #1a0d00;
+  --shadow: none;
+  --led-ok: #46e08a;
+  --led-bad: #ff5a4f;
+  --guide: #3fb8ff;
+  --lcd: #c5d3bd;
+  --lcd-deep: #adbfa4;
+  --lcd-ink: #1f2a1c;
+  --lcd-muted: #3c4a37;
+  --font-display: 'Barlow Semi Condensed', system-ui, sans-serif;
+  --font-body: 'Barlow Semi Condensed', system-ui, sans-serif;
+  --font-readout: 'Chivo Mono', ui-monospace, monospace;
   color-scheme: dark;
   color: var(--ink);
-  background:
-    radial-gradient(circle at top left, rgba(226, 181, 74, 0.12), transparent 28%),
-    linear-gradient(180deg, #161410 0%, var(--bg) 45%);
+  background: linear-gradient(180deg, #17181a, #0e0f10);
   font-family: var(--font-body);
+  font-size: 16px;
+  accent-color: var(--accent);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--accent-on);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 * {

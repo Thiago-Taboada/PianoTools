@@ -25,3 +25,9 @@ dist-ssr
 .agents
 especificaciones.md
 .kiro/
+.claude/
+CLAUDE.md
+.codex/
+.impeccable/
+DESIGN.md
+PRODUCT.md

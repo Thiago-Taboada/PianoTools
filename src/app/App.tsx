@@ -73,50 +73,19 @@ export default function App() {
 
   return (
     <div className={styles.shell}>
-      <header className={styles.header}>
+      <header className={styles.top}>
         <div className={styles.brand}>
           <strong>Piano Trainer</strong>
           <span>Lectura, MIDI y práctica local</span>
         </div>
         <nav className={styles.nav} aria-label="Modos">
-          <button
-            type="button"
-            aria-current={mode === 'flashcards' ? 'page' : undefined}
-            onClick={() => setMode('flashcards')}
-          >
-            Flashcards
-          </button>
-          <button
-            type="button"
-            aria-current={mode === 'free' ? 'page' : undefined}
-            onClick={() => setMode('free')}
-          >
-            Modo libre
-          </button>
-          <button
-            type="button"
-            aria-current={mode === 'sheet' ? 'page' : undefined}
-            onClick={() => setMode('sheet')}
-          >
-            Partitura
-          </button>
-          <button
-            type="button"
-            aria-current={mode === 'piano-roll' ? 'page' : undefined}
-            onClick={() => setMode('piano-roll')}
-          >
-            Piano Roll
-          </button>
+          <button type="button" aria-current={mode === 'flashcards' ? 'page' : undefined} onClick={() => setMode('flashcards')}>Flashcards</button>
+          <button type="button" aria-current={mode === 'free' ? 'page' : undefined} onClick={() => setMode('free')}>Modo libre</button>
+          <button type="button" aria-current={mode === 'sheet' ? 'page' : undefined} onClick={() => setMode('sheet')}>Partitura</button>
+          <button type="button" aria-current={mode === 'piano-roll' ? 'page' : undefined} onClick={() => setMode('piano-roll')}>Piano Roll</button>
         </nav>
-        <MidiStatus
-          status={midi.status}
-          devices={midi.devices}
-          selectedDeviceId={midi.selectedDeviceId}
-          errorMessage={midi.errorMessage}
-          onSelectDevice={midi.selectDevice}
-        />
+        <MidiStatus status={midi.status} devices={midi.devices} selectedDeviceId={midi.selectedDeviceId} errorMessage={midi.errorMessage} onSelectDevice={midi.selectDevice} />
       </header>
-
       <main className={styles.main}>
         {mode === 'flashcards' ? (
           <FlashcardView session={session} />
@@ -132,15 +101,10 @@ export default function App() {
           </section>
         )}
       </main>
-
-      <footer className={styles.footer}>
-        <div className={styles.footerMain}>
-          <PianoKeyboard
-            pressedPitches={midi.pressedPitches}
-            targetPitches={targetPitches}
-            fingerings={fingerings}
-          />
-          <IncomingNotes notes={midi.recentNotes} />
+      <footer className={styles.deck}>
+        <IncomingNotes notes={midi.recentNotes} />
+        <div className={styles.keys}>
+          <PianoKeyboard pressedPitches={midi.pressedPitches} targetPitches={targetPitches} fingerings={fingerings} />
         </div>
       </footer>
     </div>

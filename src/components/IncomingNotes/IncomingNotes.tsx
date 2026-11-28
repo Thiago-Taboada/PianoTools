@@ -20,8 +20,6 @@ export function IncomingNotes({ notes }: IncomingNotesProps) {
                 {note.type === 'note-on' ? 'note-on' : 'note-off'}
               </span>
               <span>{midiToNoteName(note.pitch)}</span>
-              <span>MIDI {note.pitch}</span>
-              <span>vel {note.velocity}</span>
             </li>
           ))}
         </ul>

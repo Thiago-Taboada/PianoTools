@@ -10,9 +10,9 @@
 }
 
 .stat {
-  background: rgba(255, 248, 232, 0.08);
-  border: 1px solid rgba(232, 214, 168, 0.16);
-  border-radius: 16px;
+  background: var(--field);
+  border: 1px solid #000;
+  border-radius: 4px;
   padding: 1rem;
 }
 
@@ -27,8 +27,9 @@
 .stat strong {
   display: block;
   margin-top: 0.35rem;
-  font-family: var(--font-display);
+  font-family: var(--font-readout);
   font-size: 1.6rem;
+  color: var(--accent);
 }
 
 .list {
@@ -50,11 +51,13 @@
 }
 
 .ok {
-  color: #9be7b8;
+  color: var(--led-ok);
+  text-shadow: 0 0 10px rgba(70, 224, 138, 0.5);
 }
 
 .bad {
-  color: #ffb4a8;
+  color: var(--led-bad);
+  text-shadow: 0 0 10px rgba(255, 90, 79, 0.5);
 }
 
 .note {
