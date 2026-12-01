@@ -23,6 +23,10 @@ import type {
 export type SessionPhase = 'idle' | 'waiting' | 'feedback' | 'summary';
 
 const FEEDBACK_MS = 900;
+// En el resumen, una nota MIDI empieza otra sesión; se ignoran las que llegan
+// justo al terminar (notas de cola de la última respuesta) para no borrar el
+// resumen antes de leerlo.
+const SUMMARY_RESTART_GRACE_MS = 1500;
 
 export function useFlashcardSession() {
   const [difficultyId, setDifficultyId] = useState<DifficultyId>('beginner');
@@ -32,6 +36,9 @@ export function useFlashcardSession() {
     DEFAULT_NOTES_PER_EXERCISE,
   );
   const [practiceMode, setPracticeMode] = useState(false);
+  // `true`: un fallo no termina la tarjeta; se repite hasta acertar (cuenta como
+  // incorrecta igualmente). `false`: el primer fallo pasa a la siguiente.
+  const [retryUntilCorrect, setRetryUntilCorrect] = useState(true);
   const [exerciseKind, setExerciseKind] = useState<ExerciseKind>('notes');
   const [chordQualities, setChordQualities] = useState<ChordQuality[]>(
     DEFAULT_CHORD_QUALITIES,
@@ -43,18 +50,25 @@ export function useFlashcardSession() {
   // Índice de progreso de la secuencia (nota esperada actual). Se expone a la
   // UI/teclado para redibujar el resaltado de la nota en curso.
   const [seqIndex, setSeqIndex] = useState(0);
+  // Último intento fallido mientras se reintenta la misma tarjeta (con
+  // `retryUntilCorrect`); `null` si no hay fallo pendiente de corregir.
+  const [missedPitches, setMissedPitches] = useState<number[] | null>(null);
 
   const startedAtRef = useRef(0);
+  const summaryAtRef = useRef(0);
   const timeoutRef = useRef(0);
   const phaseRef = useRef<SessionPhase>('idle');
   const exerciseRef = useRef<FlashcardExercise | null>(null);
   const resultsRef = useRef<ExerciseResult[]>([]);
   const answeredRef = useRef(false);
   const pressedSetRef = useRef<Set<number>>(new Set());
-  // Ruta de secuencia: posición actual, marca de fallo y teclas sostenidas.
+  // Ruta de secuencia: posición actual y teclas sostenidas.
   const seqIndexRef = useRef(0);
-  const seqHadErrorRef = useRef(false);
   const heldSetRef = useRef<Set<number>>(new Set());
+  // Compartido por ambas rutas: hubo algún fallo y qué se tocó de verdad
+  // (secuencia: todos los intentos en orden; acorde: el primer conjunto fallido).
+  const hadErrorRef = useRef(false);
+  const playedRef = useRef<number[]>([]);
 
   // Reinicia el estado de progreso compartido por ambas rutas (simultánea y
   // secuencia) al arrancar un ejercicio nuevo.
@@ -62,9 +76,11 @@ export function useFlashcardSession() {
     answeredRef.current = false;
     pressedSetRef.current = new Set();
     seqIndexRef.current = 0;
-    seqHadErrorRef.current = false;
     heldSetRef.current = new Set();
+    hadErrorRef.current = false;
+    playedRef.current = [];
     setSeqIndex(0);
+    setMissedPitches(null);
   };
 
   const clearAdvanceTimer = () => {
@@ -127,6 +143,7 @@ export function useFlashcardSession() {
 
       timeoutRef.current = window.setTimeout(() => {
         if (nextResults.length >= sessionLength) {
+          summaryAtRef.current = performance.now();
           setPhase('summary');
           setExercise(null);
           return;
@@ -152,6 +169,15 @@ export function useFlashcardSession() {
   const handleMidiEvent = useCallback(
     (event: NormalizedMidiNote | null) => {
       if (!event) {
+        return;
+      }
+
+      if (
+        phaseRef.current === 'summary' &&
+        event.type === 'note-on' &&
+        performance.now() - summaryAtRef.current >= SUMMARY_RESTART_GRACE_MS
+      ) {
+        startSession();
         return;
       }
 
@@ -184,14 +210,27 @@ export function useFlashcardSession() {
         }
         heldSetRef.current.add(event.pitch);
 
+        playedRef.current.push(event.pitch);
         const expectedPitch = current.expectedPitches[seqIndexRef.current];
         if (matchPitch(expectedPitch, event.pitch) === 'incorrect') {
-          // Fallo: se marca el error y NO se avanza (se repite la misma nota).
-          seqHadErrorRef.current = true;
+          hadErrorRef.current = true;
+          if (!retryUntilCorrect) {
+            commitResult(current, {
+              exercise: current,
+              playedPitches: [...playedRef.current],
+              result: 'incorrect',
+              responseMs: performance.now() - startedAtRef.current,
+              hadError: true,
+            });
+            return;
+          }
+          // Reintento: NO se avanza; se repite la misma nota y se muestra el fallo.
+          setMissedPitches([event.pitch]);
           return;
         }
 
         // Acierto: avanzar a la siguiente nota de la secuencia.
+        setMissedPitches(null);
         seqIndexRef.current += 1;
         setSeqIndex(seqIndexRef.current);
 
@@ -203,12 +242,10 @@ export function useFlashcardSession() {
         // no hubo ningún fallo durante toda la secuencia.
         const result: ExerciseResult = {
           exercise: current,
-          // Solo se avanza con aciertos, así que las notas tocadas en orden
-          // coinciden con la secuencia esperada.
-          playedPitches: [...current.expectedPitches],
-          result: seqHadErrorRef.current ? 'incorrect' : 'correct',
+          playedPitches: [...playedRef.current],
+          result: hadErrorRef.current ? 'incorrect' : 'correct',
           responseMs: performance.now() - startedAtRef.current,
-          hadError: seqHadErrorRef.current,
+          hadError: hadErrorRef.current,
         };
         commitResult(current, result);
         return;
@@ -239,16 +276,29 @@ export function useFlashcardSession() {
       const playedPitches = [...pressedSetRef.current].sort((a, b) => a - b);
       const matchResult = matchPitchSet(current.expectedPitches, playedPitches);
 
+      if (matchResult === 'incorrect') {
+        if (!hadErrorRef.current) {
+          playedRef.current = playedPitches;
+        }
+        hadErrorRef.current = true;
+        if (retryUntilCorrect) {
+          // Reintento: se espera a que suelte y vuelva a formar el acorde (los
+          // note-off ya vacían `pressedSetRef`).
+          setMissedPitches(playedPitches);
+          return;
+        }
+      }
+
       const result: ExerciseResult = {
         exercise: current,
-        playedPitches,
-        result: matchResult,
+        playedPitches: hadErrorRef.current ? playedRef.current : playedPitches,
+        result: hadErrorRef.current ? 'incorrect' : 'correct',
         responseMs: performance.now() - startedAtRef.current,
-        hadError: matchResult === 'incorrect',
+        hadError: hadErrorRef.current,
       };
       commitResult(current, result);
     },
-    [commitResult],
+    [commitResult, startSession, retryUntilCorrect],
   );
 
   const summary: SessionSummary | null = useMemo(() => {
@@ -281,6 +331,8 @@ export function useFlashcardSession() {
     setNotesPerExercise,
     practiceMode,
     setPracticeMode,
+    retryUntilCorrect,
+    setRetryUntilCorrect,
     exerciseKind,
     setExerciseKind,
     chordQualities,
@@ -288,6 +340,7 @@ export function useFlashcardSession() {
     phase,
     exercise,
     seqIndex,
+    missedPitches,
     lastResult,
     results,
     summary,

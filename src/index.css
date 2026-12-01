@@ -11,7 +11,11 @@
   --shadow: none;
   --led-ok: #46e08a;
   --led-bad: #ff5a4f;
+  --led-warn: #f2c94c;
+  --led-off: #3a2a1c;
   --guide: #3fb8ff;
+  --guide-on: #04131d;
+  --white-key: #f4f4f2;
   --lcd: #c5d3bd;
   --lcd-deep: #adbfa4;
   --lcd-ink: #1f2a1c;

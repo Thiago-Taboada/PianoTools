@@ -9,7 +9,7 @@
 .panel h2 {
   margin: 0 0 0.65rem;
   font-family: var(--font-body);
-  font-size: 0.68rem;
+  font-size: 0.72rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--muted);
@@ -25,6 +25,12 @@
   /* Alto del teclado (168px) menos la cabecera del panel. */
   max-height: calc(168px - 2.4rem);
   overflow: auto;
+}
+
+@media (max-height: 800px) {
+  .list {
+    max-height: calc(136px - 2.4rem);
+  }
 }
 
 .list li {

@@ -1,16 +1,15 @@
 .layout {
   display: grid;
-  grid-template-columns: 1fr;
+  /* La tira manda su alto; el LCD se queda con el resto (mínimo 16rem). */
+  grid-template-rows: auto minmax(16rem, 1fr);
   gap: 1rem;
-  min-height: 0;
 }
 
-/* Ajustes como tira horizontal de controles sobre la pantalla. */
+/* Ajustes como tira horizontal de controles sobre la pantalla: lo esencial a
+   la vista y el resto tras "Más ajustes". */
 .sidebar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 0.9rem 1.4rem;
+  display: grid;
+  gap: 0.6rem;
   padding: 0.9rem 1.1rem;
   background: var(--panel);
   border: 1px solid #000;
@@ -18,9 +17,92 @@
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
-.sidebar > .label {
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.9rem 1.4rem;
+}
+
+.strip > .label {
   flex: 1 1 11rem;
   max-width: 16rem;
+}
+
+/* Misma altura que los desplegables para alinear la fila. */
+.strip > .switch,
+.moreToggle {
+  min-height: 2.6rem;
+}
+
+.moreToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.moreToggle:hover,
+.moreToggle[aria-expanded='true'] {
+  color: var(--ink);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.chevron {
+  flex-shrink: 0;
+  transition: transform 150ms ease;
+}
+
+.chevronOpen {
+  transform: rotate(180deg);
+}
+
+.caption {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 0.9rem 1.4rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.more > .label,
+.group {
+  flex: 0 1 16rem;
+}
+
+.group {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.group > legend {
+  padding: 0;
+  margin-bottom: 0.4rem;
 }
 
 .stage {
@@ -30,8 +112,9 @@
   box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.7);
   padding: 0.75rem;
   display: grid;
-  gap: 1rem;
-  align-content: start;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+  overflow: auto;
 }
 
 .paper svg {
@@ -46,12 +129,24 @@
   box-shadow:
     inset 0 0 0 1px rgba(0, 0, 0, 0.35),
     inset 0 6px 18px rgba(0, 0, 0, 0.18);
-  padding: 1rem;
-  min-height: 360px;
+  /* Reserva arriba para contador/zoom y abajo para la línea de estado, que
+     quedan fijos en el marco mientras el pentagrama hace scroll si no cabe. */
+  padding: 3rem 1rem 2.75rem;
+  min-height: 0;
   display: flex;
-  align-items: center;
-  justify-content: center;
+}
+
+.viewport {
+  flex: 1;
+  min-height: 0;
+  display: flex;
   overflow: auto;
+}
+
+/* margin:auto centra sin recortar: si el contenido no cabe, se alinea arriba y
+   se puede desplazar (align-items:center cortaría la parte superior). */
+.viewport > * {
+  margin: auto;
 }
 
 .zoomControls {
@@ -70,10 +165,10 @@
   align-items: center;
   justify-content: center;
   border-radius: 3px;
-  border: 1px solid rgba(0, 0, 0, 0.3);
-  background: rgba(0, 0, 0, 0.12);
+  border: 1px solid color-mix(in srgb, var(--lcd-ink) 35%, transparent);
+  background: color-mix(in srgb, var(--lcd-ink) 12%, transparent);
   color: var(--lcd-ink);
-  font-size: 1.1rem;
+  font-size: 1rem;
   font-weight: 700;
   line-height: 1;
   cursor: pointer;
@@ -86,7 +181,7 @@
 
 .switch {
   display: inline-flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 0.6rem;
   cursor: pointer;
 }
@@ -108,7 +203,6 @@
   flex-shrink: 0;
   width: 40px;
   height: 22px;
-  margin-top: 0.1rem;
   border-radius: 999px;
   background: var(--line);
   transition: background-color 150ms ease;
@@ -139,10 +233,13 @@
   outline-offset: 2px;
 }
 
+/* Etiqueta serigrafiada como las del resto de controles. */
 .switchText {
-  font-size: 0.85rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
   color: var(--muted);
-  line-height: 1.35;
 }
 
 .label {
@@ -153,11 +250,6 @@
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--muted);
-}
-
-/* Textos de ayuda ocultos en la tira de controles (elección del rediseño). */
-.help {
-  display: none;
 }
 
 .label input {
@@ -173,37 +265,71 @@
   text-transform: none;
 }
 
-.progress {
+/* Contador de la sesión impreso en el LCD, arriba a la izquierda. */
+.counter {
+  position: absolute;
+  top: 0.75rem;
+  left: 1rem;
+  margin: 0;
+  color: var(--lcd-ink);
   font-family: var(--font-readout);
-  font-size: 1rem;
-  color: var(--accent);
-}
-
-.feedback {
-  min-height: 1.6rem;
-  font-family: var(--font-readout);
+  font-size: 0.85rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;
 }
 
-.correct {
-  color: var(--led-ok);
-  text-shadow: 0 0 10px rgba(70, 224, 138, 0.5);
+.readout {
+  /* Línea de estado impresa en el LCD, abajo a la izquierda, en tinta oscura. */
+  position: absolute;
+  left: 1rem;
+  right: 1rem;
+  bottom: 0.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  min-height: 1.4rem;
+  color: var(--lcd-ink);
+  font-family: var(--font-readout);
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
 }
 
-.incorrect {
-  color: var(--led-bad);
-  text-shadow: 0 0 10px rgba(255, 90, 79, 0.5);
+/* Piloto del estado: apagado mientras espera, verde/rojo al responder. */
+.pilot {
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 999px;
+  border: 1px solid #000;
+}
+
+.neutral {
+  background: var(--lcd-deep);
+}
+
+.ok {
+  background: var(--led-ok);
+  box-shadow: 0 0 6px var(--led-ok);
+}
+
+.bad {
+  background: var(--led-bad);
+  box-shadow: 0 0 6px var(--led-bad);
 }
 
 .actions {
   display: flex;
   gap: 0.75rem;
+  margin-left: auto;
 }
 
 .primary,
 .ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
   border-radius: 4px;
   padding: 0.7rem 1.1rem;
   font: inherit;
@@ -231,9 +357,21 @@
   color: var(--ink);
 }
 
+/* Tecla serigrafiada del atajo: mismo color que el texto del botón, más tenue. */
+.kbd {
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  padding: 0.05rem 0.3rem;
+  font-family: var(--font-readout);
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  opacity: 0.7;
+}
+
 .hint {
   color: var(--lcd-muted);
-  font-size: 0.92rem;
+  font-size: 1rem;
   line-height: 1.45;
 }
 
@@ -264,7 +402,7 @@
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  font-size: 0.82rem;
+  font-size: 0.85rem;
   color: var(--ink);
 }
 

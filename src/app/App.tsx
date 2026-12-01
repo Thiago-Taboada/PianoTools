@@ -81,8 +81,8 @@ export default function App() {
         <nav className={styles.nav} aria-label="Modos">
           <button type="button" aria-current={mode === 'flashcards' ? 'page' : undefined} onClick={() => setMode('flashcards')}>Flashcards</button>
           <button type="button" aria-current={mode === 'free' ? 'page' : undefined} onClick={() => setMode('free')}>Modo libre</button>
-          <button type="button" aria-current={mode === 'sheet' ? 'page' : undefined} onClick={() => setMode('sheet')}>Partitura</button>
-          <button type="button" aria-current={mode === 'piano-roll' ? 'page' : undefined} onClick={() => setMode('piano-roll')}>Piano Roll</button>
+          <button type="button" className={styles.soon} title="Próximamente" aria-label="Partitura (próximamente)" aria-current={mode === 'sheet' ? 'page' : undefined} onClick={() => setMode('sheet')}>Partitura</button>
+          <button type="button" className={styles.soon} title="Próximamente" aria-label="Piano Roll (próximamente)" aria-current={mode === 'piano-roll' ? 'page' : undefined} onClick={() => setMode('piano-roll')}>Piano Roll</button>
         </nav>
         <MidiStatus status={midi.status} devices={midi.devices} selectedDeviceId={midi.selectedDeviceId} errorMessage={midi.errorMessage} onSelectDevice={midi.selectDevice} />
       </header>
@@ -95,8 +95,8 @@ export default function App() {
           <section className={styles.placeholder}>
             <p>
               {mode === 'sheet'
-                ? 'La vista de partitura MusicXML llegará en la fase de importación.'
-                : 'El piano roll de bloques descendentes se construirá sobre el mismo modelo musical.'}
+                ? 'Próximamente: abre una partitura MusicXML y practícala aquí con tu teclado.'
+                : 'Próximamente: practica con notas que caen hacia el teclado, al estilo piano roll.'}
             </p>
           </section>
         )}

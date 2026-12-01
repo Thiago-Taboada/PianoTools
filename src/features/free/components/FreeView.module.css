@@ -5,8 +5,9 @@
   box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.7);
   padding: 0.75rem;
   display: grid;
-  gap: 1rem;
-  align-content: start;
+  /* El LCD llena el alto disponible; 360px es el mínimo para el pentagrama
+     de 340px que comparten FreeStaff y los glyphs. */
+  grid-template-rows: minmax(360px, 1fr);
 }
 
 .paper svg {
@@ -45,7 +46,7 @@
 .hint {
   align-self: center;
   color: var(--lcd-muted);
-  font-size: 0.95rem;
+  font-size: 1rem;
   text-align: center;
   margin: 0;
 }
@@ -79,7 +80,7 @@
   width: 2.5rem;
   text-align: center;
   font-family: var(--font-display);
-  font-size: 0.95rem;
+  font-size: 1rem;
   font-weight: 700;
   color: var(--lcd-muted);
   line-height: 1;

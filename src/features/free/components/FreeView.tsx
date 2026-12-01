@@ -17,14 +17,6 @@ type NoteStyle = CSSProperties & { '--fade-ms': string; '--offset-x': string };
 // Desplazamiento horizontal (px, en unidades base del SVG) entre notas
 // consecutivas. Puramente presentacional: el modo libre no tiene ritmo.
 const SLOT_WIDTH = 56;
-// Nº de notas por fila antes de reiniciar la X (las más nuevas vuelven a la
-// izquierda). Como cada nota se auto-elimina a ~3 s, rara vez se llena una fila.
-const SLOTS_PER_ROW = 8;
-
-/** Índice de slot horizontal de la nota i-ésima (orden de llegada). */
-function slotForIndex(index: number): number {
-  return index % SLOTS_PER_ROW;
-}
 
 /**
  * Modo libre: pentagrama vacío centrado sobre el que cada tecla tocada se DIBUJA
@@ -44,10 +36,10 @@ export function FreeView({ notes }: FreeViewProps) {
             </p>
           ) : (
             <div className={styles.glyphLayer}>
-              {notes.map((note, index) => {
+              {notes.map((note) => {
                 const noteStyle: NoteStyle = {
                   '--fade-ms': `${NOTE_LIFETIME_MS}ms`,
-                  '--offset-x': `${slotForIndex(index) * SLOT_WIDTH}px`,
+                  '--offset-x': `${note.slot * SLOT_WIDTH}px`,
                 };
                 return (
                   <div

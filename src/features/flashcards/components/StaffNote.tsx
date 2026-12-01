@@ -23,11 +23,18 @@ const FORMAT_WIDTH = 480;
 // del pentagrama para que varias notas no se amontonen sin salirse del stave.
 const SEQUENCE_WIDTH_PER_NOTE = 110;
 
-// Colores alineados con el tema (VexFlow pinta sobre SVG y no lee variables
-// CSS, por eso se usan literales equivalentes a los tokens de `index.css`).
+// Tintas del LCD (VexFlow pinta sobre SVG y no lee variables CSS, por eso se
+// usan literales equivalentes a los tokens de `index.css`). En secuencia la nota
+// actual va en la tinta más oscura y con un cursor debajo (no solo color); las
+// siguientes, algo más claras; las ya tocadas, desvaídas pero visibles.
 const COLOR_DEFAULT = '#1b1a17';
-const COLOR_CURRENT = '#e2b54a'; // --accent: nota actual destacada.
-const COLOR_DONE = '#8a8578'; // nota ya tocada (atenuada).
+const COLOR_CURRENT = '#1f2a1c'; // --lcd-ink
+const COLOR_UPCOMING = '#3c4a37'; // --lcd-muted
+const COLOR_DONE = '#6b7a64'; // tinta del LCD desvaída
+// Cursor bajo la nota actual: triángulo que apunta a la nota.
+const CARET_GAP = 14;
+const CARET_HALF_WIDTH = 7;
+const CARET_HEIGHT = 9;
 
 interface StaffNoteProps {
   pitches: number[];
@@ -94,7 +101,7 @@ export function StaffNote({
             ? COLOR_DONE
             : index === currentIndex
               ? COLOR_CURRENT
-              : COLOR_DEFAULT;
+              : COLOR_UPCOMING;
         note.setStyle({ fillStyle: color, strokeStyle: color });
         return note;
       });
@@ -129,6 +136,25 @@ export function StaffNote({
     voice.addTickables(notes);
     new Formatter().joinVoices([voice]).format([voice], formatWidth);
     voice.draw(context, stave);
+
+    const current = isSequence ? notes[currentIndex] : undefined;
+    if (current) {
+      // Debajo de lo más bajo entre el pentagrama y la nota (líneas adicionales
+      // o plica hacia abajo), para no tapar nada.
+      const box = current.getBoundingBox();
+      const tipY =
+        Math.max(stave.getYForLine(4), box.getY() + box.getH()) + CARET_GAP;
+      const centerX =
+        (current.getNoteHeadBeginX() + current.getNoteHeadEndX()) / 2;
+      context.setFillStyle(COLOR_CURRENT);
+      context
+        .beginPath()
+        .moveTo(centerX, tipY)
+        .lineTo(centerX - CARET_HALF_WIDTH, tipY + CARET_HEIGHT)
+        .lineTo(centerX + CARET_HALF_WIDTH, tipY + CARET_HEIGHT)
+        .closePath()
+        .fill();
+    }
   }, [pitches, clef, zoom, playback, currentIndex, elementId]);
 
   return (

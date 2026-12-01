@@ -11,13 +11,13 @@ export function IncomingNotes({ notes }: IncomingNotesProps) {
     <section className={styles.panel}>
       <h2>Notas entrantes</h2>
       {notes.length === 0 ? (
-        <p>Aún no hay eventos MIDI.</p>
+        <p>Aún no has tocado ninguna nota.</p>
       ) : (
         <ul className={styles.list}>
           {notes.map((note, index) => (
             <li key={`${note.timestamp}-${note.pitch}-${index}`}>
               <span className={note.type === 'note-on' ? styles.on : styles.off}>
-                {note.type === 'note-on' ? 'note-on' : 'note-off'}
+                {note.type === 'note-on' ? 'Pulsada' : 'Soltada'}
               </span>
               <span>{midiToNoteName(note.pitch)}</span>
             </li>

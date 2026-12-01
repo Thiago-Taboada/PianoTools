@@ -4,11 +4,16 @@ import type { NormalizedMidiNote } from '../../../core/midi/types';
 /** Duración en ms que una nota permanece en pantalla antes de desaparecer. */
 export const NOTE_LIFETIME_MS = 3000;
 
+/** Nº de posiciones horizontales por fila antes de volver a la izquierda. */
+export const SLOTS_PER_ROW = 8;
+
 /** Una nota tocada en el modo libre; cada pulsación genera una ficha propia. */
 export interface FreeNote {
   id: string;
   pitch: number;
   timestamp: number;
+  /** Posición horizontal fijada al llegar, para que no se mueva al caducar otras. */
+  slot: number;
 }
 
 let fallbackIdCounter = 0;
@@ -57,8 +62,12 @@ export function useFreeModeNotes() {
       }
 
       const id = createId();
-      const note: FreeNote = { id, pitch: event.pitch, timestamp: event.timestamp };
-      setNotes((current) => [...current, note]);
+      // Sigue a la última nota visible; con el pentagrama vacío vuelve al inicio.
+      setNotes((current) => {
+        const last = current[current.length - 1];
+        const slot = last ? (last.slot + 1) % SLOTS_PER_ROW : 0;
+        return [...current, { id, pitch: event.pitch, timestamp: event.timestamp, slot }];
+      });
 
       const timer = setTimeout(() => {
         removeNote(id);

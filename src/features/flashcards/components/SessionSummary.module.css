@@ -29,6 +29,11 @@
   margin-top: 0.35rem;
   font-family: var(--font-readout);
   font-size: 1.6rem;
+  color: var(--ink);
+}
+
+/* Regla del LED único: solo la lectura clave (precisión) va en naranja. */
+.stat:first-child strong {
   color: var(--accent);
 }
 
@@ -45,9 +50,9 @@
   justify-content: space-between;
   gap: 1rem;
   padding: 0.45rem 0.7rem;
-  border-radius: 10px;
+  border-radius: 4px;
   background: rgba(255, 255, 255, 0.04);
-  font-size: 0.92rem;
+  font-size: 0.85rem;
 }
 
 .ok {

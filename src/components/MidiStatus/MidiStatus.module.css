@@ -23,22 +23,22 @@
   width: 0.55rem;
   height: 0.55rem;
   border-radius: 50%;
-  background: #8d8a82;
+  background: var(--muted);
   box-shadow: 0 0 8px currentColor;
 }
 
 .connected .dot {
-  background: #62d68b;
+  background: var(--led-ok);
 }
 
 .permission-pending .dot,
 .disconnected .dot {
-  background: #e0b34a;
+  background: var(--led-warn);
 }
 
 .error .dot,
 .unsupported .dot {
-  background: #e37868;
+  background: var(--led-bad);
 }
 
 .selectWrap {
@@ -48,5 +48,5 @@
 
 .message {
   color: var(--muted);
-  font-size: 0.82rem;
+  font-size: 0.85rem;
 }
