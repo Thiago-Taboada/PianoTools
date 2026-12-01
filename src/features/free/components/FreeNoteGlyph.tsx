@@ -8,17 +8,18 @@ import {
   Voice,
 } from 'vexflow';
 import { midiToVexKey } from '../../../core/music/pitch';
-import type { Clef } from '../../../core/music/types';
+import type { ClefMode } from '../../../core/music/types';
+import {
+  BASE_HEIGHT,
+  BASE_WIDTH,
+  STAVE_WIDTH,
+  STAVE_X,
+  staveForPitch,
+} from '../staffLayout';
 import styles from './FreeNoteGlyph.module.css';
 
-// Geometría IDÉNTICA a FreeStaff para que la cabeza de nota caiga exactamente
-// sobre la línea/espacio del pentagrama de fondo (ambos SVG comparten tamaño,
-// posición del stave y clave). No cambiar sin ajustar también FreeStaff.
-const BASE_WIDTH = 620;
-const BASE_HEIGHT = 340;
-const STAVE_X = 20;
-const STAVE_Y = 70;
-const STAVE_WIDTH = 560;
+// Geometría compartida con FreeStaff (`staffLayout.ts`) para que la cabeza de
+// nota caiga exactamente sobre la línea/espacio del pentagrama de fondo.
 // Ancho de formateo: coloca la nota cerca del inicio del stave (tras la clave).
 // La separación horizontal entre notas la da el `translateX` del contenedor en
 // FreeView, no este valor, así que todas las notas comparten la misma X base.
@@ -33,8 +34,8 @@ const COLOR_TRANSPARENT = 'rgba(0, 0, 0, 0)';
 interface FreeNoteGlyphProps {
   /** Altura MIDI de la nota a dibujar. */
   pitch: number;
-  /** Clave del pentagrama; debe coincidir con la de FreeStaff. */
-  clef?: Clef;
+  /** Clave elegida; debe coincidir con la de FreeStaff. */
+  clefMode?: ClefMode;
 }
 
 /**
@@ -44,7 +45,7 @@ interface FreeNoteGlyphProps {
  * nota); lo visible es la cabeza, la plica, la alteración y las ledger lines.
  * No modifica `StaffNote` de flashcards: replica su patrón de render.
  */
-export function FreeNoteGlyph({ pitch, clef = 'treble' }: FreeNoteGlyphProps) {
+export function FreeNoteGlyph({ pitch, clefMode = 'treble' }: FreeNoteGlyphProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const reactId = useId();
   const elementId = `free-note-${reactId.replace(/:/g, '')}`;
@@ -57,7 +58,8 @@ export function FreeNoteGlyph({ pitch, clef = 'treble' }: FreeNoteGlyphProps) {
 
     host.replaceChildren();
 
-    const clefName = clef === 'bass' ? 'bass' : 'treble';
+    // En «Ambas» la nota va al pentagrama que le toca (sol o fa).
+    const { clef: clefName, y } = staveForPitch(clefMode, pitch);
 
     const renderer = new Renderer(host, Renderer.Backends.SVG);
     renderer.resize(BASE_WIDTH, BASE_HEIGHT);
@@ -67,7 +69,7 @@ export function FreeNoteGlyph({ pitch, clef = 'treble' }: FreeNoteGlyphProps) {
     // nota se posicione igual, pero sin pintarse encima del pentagrama real.
     context.setFillStyle(COLOR_TRANSPARENT);
     context.setStrokeStyle(COLOR_TRANSPARENT);
-    const stave = new Stave(STAVE_X, STAVE_Y, STAVE_WIDTH);
+    const stave = new Stave(STAVE_X, y, STAVE_WIDTH);
     stave.addClef(clefName);
     stave.setContext(context).draw();
 
@@ -89,7 +91,7 @@ export function FreeNoteGlyph({ pitch, clef = 'treble' }: FreeNoteGlyphProps) {
     context.setFillStyle(COLOR_NOTE);
     context.setStrokeStyle(COLOR_NOTE);
     voice.draw(context, stave);
-  }, [pitch, clef, elementId]);
+  }, [pitch, clefMode, elementId]);
 
   return <div ref={hostRef} id={elementId} className={styles.glyph} />;
 }

@@ -25,11 +25,9 @@ export interface DifficultyOption {
   clef: Clef;
 }
 
-/**
- * Selección de clave de la sesión. Es un ajuste aparte de `DifficultyOption`
- * porque la clave es ortogonal a la dificultad y tiene rangos propios.
- */
-export type ClefMode = 'treble' | 'bass' | 'both';
+// Selección de clave de la sesión. Es un ajuste aparte de `DifficultyOption`
+// porque la clave es ortogonal a la dificultad y tiene rangos propios.
+export type { ClefMode } from '../../core/music/types';
 
 export interface FlashcardExercise {
   id: string;

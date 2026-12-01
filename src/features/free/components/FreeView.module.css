@@ -5,9 +5,28 @@
   box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.7);
   padding: 0.75rem;
   display: grid;
+  gap: 0.75rem;
   /* El LCD llena el alto disponible; 360px es el mínimo para el pentagrama
      de 340px que comparten FreeStaff y los glyphs. */
-  grid-template-rows: minmax(360px, 1fr);
+  grid-template-rows: auto minmax(360px, 1fr);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem 1.4rem;
+}
+
+.label {
+  display: grid;
+  gap: 0.4rem;
+  flex: 1 1 11rem;
+  max-width: 16rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 
 .paper svg {
@@ -76,7 +95,7 @@
 .noteName {
   position: absolute;
   top: 250px;
-  left: 70px;
+  left: 90px;
   width: 2.5rem;
   text-align: center;
   font-family: var(--font-display);
@@ -84,6 +103,11 @@
   font-weight: 700;
   color: var(--lcd-muted);
   line-height: 1;
+}
+
+/* Sistema doble: el pentagrama de fa termina 50px más abajo. */
+.grandStaff .noteName {
+  top: 300px;
 }
 
 @keyframes noteFade {

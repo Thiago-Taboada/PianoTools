@@ -1,5 +1,7 @@
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { midiToNoteName } from '../../../core/music/pitch';
+import type { ClefMode } from '../../../core/music/types';
+import { Select } from '../../../components/Select/Select';
 import { NOTE_LIFETIME_MS, type FreeNote } from '../hooks/useFreeModeNotes';
 import { FreeNoteGlyph } from './FreeNoteGlyph';
 import { FreeStaff } from './FreeStaff';
@@ -25,10 +27,28 @@ const SLOT_WIDTH = 56;
  * coexistiendo varias. No contiene lógica musical: reutiliza `pitch.ts`.
  */
 export function FreeView({ notes }: FreeViewProps) {
+  const [clefMode, setClefMode] = useState<ClefMode>('treble');
+
   return (
     <section className={styles.stage}>
-      <div className={styles.paper}>
-        <FreeStaff />
+      <div className={styles.toolbar}>
+        <label className={styles.label}>
+          Clave
+          <Select<ClefMode>
+            value={clefMode}
+            onChange={setClefMode}
+            options={[
+              { value: 'treble', label: 'Clave de sol' },
+              { value: 'bass', label: 'Clave de fa' },
+              { value: 'both', label: 'Ambas' },
+            ]}
+          />
+        </label>
+      </div>
+      <div
+        className={`${styles.paper} ${clefMode === 'both' ? styles.grandStaff : ''}`}
+      >
+        <FreeStaff clefMode={clefMode} />
         <div className={styles.overlay} aria-live="polite">
           {notes.length === 0 ? (
             <p className={styles.hint}>
@@ -47,7 +67,7 @@ export function FreeView({ notes }: FreeViewProps) {
                     className={styles.glyphWrap}
                     style={noteStyle}
                   >
-                    <FreeNoteGlyph pitch={note.pitch} clef="treble" />
+                    <FreeNoteGlyph pitch={note.pitch} clefMode={clefMode} />
                     <span className={styles.noteName}>
                       {midiToNoteName(note.pitch)}
                     </span>

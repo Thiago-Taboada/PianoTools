@@ -26,3 +26,6 @@ export interface MusicalDocument {
 }
 
 export type Clef = 'treble' | 'bass';
+
+/** Clave elegida por el usuario: una sola o ambas (sistema de piano). */
+export type ClefMode = Clef | 'both';
