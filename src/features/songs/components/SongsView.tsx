@@ -119,37 +119,34 @@ export function SongsView({ player }: SongsViewProps) {
       onDrop={onDrop}
     >
       <aside className={styles.panel}>
-        <button
-          type="button"
-          className={song ? styles.ghost : styles.primary}
-          onClick={() => inputRef.current?.click()}
-        >
-          Abrir archivo
-        </button>
-        <input
-          ref={inputRef}
-          type="file"
-          accept=".mid,.midi,audio/midi"
-          hidden
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            if (file) {
-              void loadFile(file);
-            }
-            event.target.value = ''; // permite reabrir el mismo archivo
-          }}
-        />
+        {/* Pantalla del panel: qué pieza hay y qué pasa ahora (lo que se mira
+            entre nota y nota), siempre arriba y en el mismo sitio. */}
+        <div className={styles.display}>
+          {song ? (
+            <>
+              <strong className={styles.title}>{song.title}</strong>
+              <span className={styles.meta}>
+                {song.tempo} BPM · {song.notes.length} notas
+              </span>
+            </>
+          ) : (
+            <strong className={styles.title}>Sin archivo</strong>
+          )}
+          <p className={styles.status} role="status" aria-live="polite">
+            {!song
+              ? 'Abre un MIDI para empezar'
+              : waiting
+                ? `Toca ${targets.map((pitch) => midiToSolfege(pitch)).join(' · ')}`
+                : playing
+                  ? 'Sonando…'
+                  : 'En pausa'}
+          </p>
+        </div>
 
         {error ? <p className={styles.error} role="alert">{error}</p> : null}
 
         {song ? (
           <>
-            <div className={styles.meta}>
-              <strong className={styles.title}>{song.title}</strong>
-              <span>
-                {song.tempo} BPM · {song.notes.length} notas
-              </span>
-            </div>
             <div className={styles.transport}>
               <button
                 type="button"
@@ -164,51 +161,68 @@ export function SongsView({ player }: SongsViewProps) {
                 Reiniciar
               </button>
             </div>
-            <label className={styles.label}>
-              Velocidad
-              <Select<Speed>
-                value={String(speed) as Speed}
-                onChange={(value) => setSpeed(Number(value))}
-                options={SPEEDS.map((value) => ({
-                  value,
-                  label: `${Math.round(Number(value) * 100)} %`,
-                }))}
-              />
-            </label>
-            <label className={styles.label}>
-              Vista
-              <Select<View>
-                value={view}
-                onChange={setView}
-                options={[
-                  { value: 'roll', label: 'Teclas cayendo' },
-                  { value: 'score', label: 'Partitura' },
-                ]}
-              />
-            </label>
-            <label
-              className={styles.label}
-              title="Esperar: la canción se para en cada nota hasta que la toques."
-            >
-              Modo
-              <Select<'wait' | 'flow'>
-                value={waitMode ? 'wait' : 'flow'}
-                onChange={(value) => setWaitMode(value === 'wait')}
-                options={[
-                  { value: 'wait', label: 'Esperar mis notas' },
-                  { value: 'flow', label: 'Seguir el ritmo' },
-                ]}
-              />
-            </label>
-            <p className={styles.status} role="status" aria-live="polite">
-              {waiting
-                ? `Toca ${targets.map((pitch) => midiToSolfege(pitch)).join(' · ')}`
-                : playing
-                  ? 'Sonando…'
-                  : 'En pausa'}
-            </p>
+            <div className={styles.settings}>
+              <label className={styles.label}>
+                Velocidad
+                <Select<Speed>
+                  value={String(speed) as Speed}
+                  onChange={(value) => setSpeed(Number(value))}
+                  options={SPEEDS.map((value) => ({
+                    value,
+                    label: `${Math.round(Number(value) * 100)} %`,
+                  }))}
+                />
+              </label>
+              <label className={styles.label}>
+                Vista
+                <Select<View>
+                  value={view}
+                  onChange={setView}
+                  options={[
+                    { value: 'roll', label: 'Teclas cayendo' },
+                    { value: 'score', label: 'Partitura' },
+                  ]}
+                />
+              </label>
+              <label
+                className={styles.label}
+                title="Esperar: la canción se para en cada nota hasta que la toques."
+              >
+                Modo
+                <Select<'wait' | 'flow'>
+                  value={waitMode ? 'wait' : 'flow'}
+                  onChange={(value) => setWaitMode(value === 'wait')}
+                  options={[
+                    { value: 'wait', label: 'Esperar mis notas' },
+                    { value: 'flow', label: 'Seguir el ritmo' },
+                  ]}
+                />
+              </label>
+            </div>
           </>
         ) : null}
+
+        {/* Sin pieza es la acción principal; con pieza, secundaria y al pie. */}
+        <button
+          type="button"
+          className={`${song ? styles.ghost : styles.primary} ${song ? styles.openAgain : ''}`}
+          onClick={() => inputRef.current?.click()}
+        >
+          {song ? 'Abrir otro archivo' : 'Abrir archivo'}
+        </button>
+        <input
+          ref={inputRef}
+          type="file"
+          accept=".mid,.midi,audio/midi"
+          hidden
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file) {
+              void loadFile(file);
+            }
+            event.target.value = ''; // permite reabrir el mismo archivo
+          }}
+        />
       </aside>
 
       <div
