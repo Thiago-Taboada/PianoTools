@@ -18,16 +18,96 @@
   gap: 0.9rem 1.4rem;
 }
 
-.label {
+/* Clave: selector hundido con el glifo de cada clave; la activa se enciende
+   (naranja LED) sobre un pulsador. Radios nativos debajo: teclado y foco. */
+.clef {
   display: grid;
   gap: 0.4rem;
-  flex: 1 1 11rem;
-  max-width: 16rem;
   font-size: 0.72rem;
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--muted);
+}
+
+.clefOptions {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid #000;
+  border-radius: 4px;
+  background: var(--field);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+
+.clefOption {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  width: 3.6rem;
+  height: 2.9rem;
+  border-radius: 3px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.clefOption:hover {
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ink);
+}
+
+.clefOption:has(input:checked) {
+  background: linear-gradient(180deg, #2a2b2e, #202124);
+  color: var(--accent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 0 0 1px #000;
+}
+
+.clefOption:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.clefOption input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.clefGlyph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  /* La clave de sol ocupa 1,8 em de tinta: a 0,9rem son ~26px, con aire arriba. */
+  height: 1.85rem;
+  font-family: Bravura, serif;
+  font-size: 0.9rem;
+  line-height: 1;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* Bravura declara ascendente = descendente, así que con line-height 1 la línea
+   base queda en el centro de la caja; el `shift` de cada glifo centra la tinta. */
+.clefGlyph > span {
+  display: block;
+}
+
+.clefGlyphPair {
+  font-size: 0.75rem;
+}
+
+.clefOption:has(input:checked) .clefGlyph {
+  text-shadow: 0 0 8px rgba(255, 138, 31, 0.6);
+}
+
+.clefName {
+  font-size: 0.58rem;
+  letter-spacing: 0.12em;
 }
 
 .paper svg {
@@ -109,6 +189,12 @@
 /* Sistema doble: el pentagrama de fa termina 50px más abajo. */
 .grandStaff .noteName {
   top: 300px;
+}
+
+/* Con las dos claves el centro cae sobre el pentagrama de fa: la pista baja
+   bajo él (como los nombres de nota). */
+.grandStaff .hint {
+  transform: translateY(64px);
 }
 
 @keyframes noteFade {
