@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MidiInputManager } from '../../../core/midi/MidiInputManager';
-import { toMidiFile } from '../../../core/music/midiFile';
+import type { Recording } from '../../../core/music/recording';
 import type { NoteEvent } from '../../../core/music/types';
 import type { useMetronome } from '../../../hooks/useMetronome';
 
@@ -14,10 +14,12 @@ const TICK_MS = 100;
 type Metronome = ReturnType<typeof useMetronome>;
 
 /**
- * Grabación del modo libre: un compás de cuenta atrás con el metrónomo y luego
- * guarda cada nota (MIDI o A–K) con su inicio y duración exactos, sin
- * cuantizar. El metrónomo sigue sonando mientras se graba (bajar su volumen
- * para no oírlo) y al terminar vuelve a como estaba. Se descarga como MIDI.
+ * Grabación del modo libre con el tempo y compás actuales. Respeta el
+ * interruptor del metrónomo: encendido → se reinicia desde el 1, un compás de
+ * cuenta atrás y sigue sonando; apagado → graba ya, en silencio, y el tiempo 0
+ * es la primera nota. Guarda cada nota (MIDI o A–K) con inicio y duración
+ * exactos (la partitura se cuantiza aparte, en `core/notation`). Expone
+ * `recording` para la vista previa, la descarga y el Editor.
  */
 export function useRecorder(metronome: Metronome) {
   const [phase, setPhase] = useState<RecorderPhase>('idle');
@@ -25,30 +27,37 @@ export function useRecorder(metronome: Metronome) {
   // Segundos grabados, o tiempos que faltan en la cuenta atrás.
   const [elapsed, setElapsed] = useState(0);
   const [countdown, setCountdown] = useState(0);
+  // La grabación terminada (null si no hay o no tiene notas).
+  const [recording, setRecording] = useState<Recording | null>(null);
 
   const t0Ref = useRef(0); // performance.now() del primer tiempo grabado
   const beatMsRef = useRef(0);
-  const metronomeWasOnRef = useRef(false);
+  // Sin metrónomo no hay cuenta atrás: el tiempo 0 es la primera nota tocada.
+  const alignToFirstNoteRef = useRef(false);
   const notesRef = useRef<NoteEvent[]>([]);
   const openRef = useRef(new Map<number, { start: number; velocity: number }>());
   // Compás y tempo fijados al empezar (los controles se bloquean al grabar).
   const settingsRef = useRef({ bpm: metronome.bpm, meter: metronome.meter });
 
-  const { start: startMetronome, stop: stopMetronome, running: metronomeRunning } = metronome;
+  const { start: startMetronome, running: metronomeRunning } = metronome;
 
   const record = useCallback(() => {
     const { bpm, meter } = metronome;
     settingsRef.current = { bpm, meter };
-    metronomeWasOnRef.current = metronomeRunning;
     beatMsRef.current = (60 / bpm / meter.perBeat) * 1000;
-    // Cuenta atrás = un compás entero de clics.
-    t0Ref.current = startMetronome() + meter.clicks * beatMsRef.current;
+    alignToFirstNoteRef.current = !metronomeRunning;
+    // Con metrónomo: se reinicia desde el 1 y la cuenta atrás es un compás de
+    // clics. Sin él: se graba ya, en silencio, con el tempo y compás elegidos.
+    t0Ref.current = metronomeRunning
+      ? startMetronome() + meter.clicks * beatMsRef.current
+      : performance.now();
     notesRef.current = [];
     openRef.current = new Map();
     setNotes([]);
+    setRecording(null);
     setElapsed(0);
     setCountdown(meter.clicks);
-    setPhase('countIn');
+    setPhase(metronomeRunning ? 'countIn' : 'recording');
   }, [metronome, metronomeRunning, startMetronome]);
 
   const finish = useCallback(() => {
@@ -66,50 +75,43 @@ export function useRecorder(metronome: Metronome) {
     });
     openRef.current = new Map();
     notesRef.current.sort((a, b) => a.start - b.start || a.pitch - b.pitch);
-    setNotes([...notesRef.current]);
-    if (!metronomeWasOnRef.current) {
-      stopMetronome();
+    if (alignToFirstNoteRef.current && notesRef.current.length > 0) {
+      const offset = notesRef.current[0].start;
+      notesRef.current = notesRef.current.map((note) => ({ ...note, start: note.start - offset }));
     }
-  }, [stopMetronome]);
+    setNotes([...notesRef.current]);
+    if (notesRef.current.length > 0) {
+      const { bpm, meter } = settingsRef.current;
+      const [numerator, denominator] = meter.id.split('/').map(Number);
+      // Hora local "AAAA-MM-DD-HHMM" (el formato sueco ya es AAAA-MM-DD HH:MM).
+      const stamp = new Date().toLocaleString('sv-SE').slice(0, 16).replace(' ', '-').replace(':', '');
+      setRecording({
+        title: `Grabación ${stamp}`,
+        fileName: `grabacion-${stamp}`,
+        notes: [...notesRef.current],
+        // El tempo MIDI cuenta negras; en 6/8 y 12/8 el metrónomo cuenta negras con puntillo.
+        bpm: meter.perBeat === 3 ? bpm * 1.5 : bpm,
+        numerator,
+        denominator,
+      });
+    }
+  }, []);
 
   const stop = useCallback(() => {
     if (phase === 'countIn') {
       // Cancelar en la cuenta atrás: no hay nada que guardar.
-      if (!metronomeWasOnRef.current) {
-        stopMetronome();
-      }
       setPhase('idle');
       return;
     }
     finish();
     setPhase('done');
-  }, [phase, finish, stopMetronome]);
+  }, [phase, finish]);
 
   const discard = useCallback(() => {
     notesRef.current = [];
     setNotes([]);
+    setRecording(null);
     setPhase('idle');
-  }, []);
-
-  const download = useCallback(() => {
-    const { bpm, meter } = settingsRef.current;
-    const [numerator, denominator] = meter.id.split('/').map(Number);
-    // Hora local "AAAA-MM-DD-HHMM" (el formato sueco ya es AAAA-MM-DD HH:MM).
-    const stamp = new Date().toLocaleString('sv-SE').slice(0, 16).replace(' ', '-').replace(':', '');
-    // El tempo MIDI cuenta negras; en 6/8 y 12/8 el metrónomo cuenta negras con puntillo.
-    const quarterBpm = meter.perBeat === 3 ? bpm * 1.5 : bpm;
-    const data = toMidiFile(notesRef.current, {
-      title: `Grabación ${stamp}`,
-      bpm: quarterBpm,
-      numerator,
-      denominator,
-    });
-    const url = URL.createObjectURL(new Blob([data], { type: 'audio/midi' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `grabacion-${stamp}.mid`;
-    link.click();
-    URL.revokeObjectURL(url);
   }, []);
 
   // Reloj de la cuenta atrás y del tiempo grabado (solo para mostrar).
@@ -167,5 +169,5 @@ export function useRecorder(metronome: Metronome) {
     });
   }, [capturing]);
 
-  return { phase, notes, elapsed, countdown, record, stop, discard, download };
+  return { phase, notes, elapsed, countdown, recording, record, stop, discard };
 }

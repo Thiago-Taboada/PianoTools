@@ -22,39 +22,73 @@
   accent-color: var(--accent);
 }
 
-.primary,
-.ghost {
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
   min-height: 2.6rem;
-  padding: 0 1rem;
-  border-radius: 4px;
-  font: inherit;
-  font-size: 0.85rem;
+  font-size: 0.72rem;
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
+  color: var(--ink);
   cursor: pointer;
 }
 
-.primary {
-  border: 0;
-  background: var(--accent);
-  color: var(--accent-on);
+/* El checkbox real queda encima del dibujo (invisible) y recibe clic y foco. */
+.switch input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
 }
 
-.primary:disabled,
-.ghost:disabled {
+.track {
+  position: relative;
+  width: 2.6rem;
+  height: 1.4rem;
+  border: 1px solid #000;
+  border-radius: 999px;
+  background: var(--led-off);
+  transition: background 120ms;
+}
+
+.track::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: calc(1.4rem - 6px);
+  height: calc(1.4rem - 6px);
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform 120ms;
+}
+
+.switch input:checked + .track {
+  background: var(--accent);
+}
+
+.switch input:checked + .track::after {
+  background: var(--accent-on);
+  transform: translateX(1.2rem);
+}
+
+.switch input:focus-visible + .track {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.switch:has(input:disabled) {
   cursor: not-allowed;
   opacity: 0.6;
 }
 
-.primary:hover:enabled {
-  background: #ff9d45;
-}
-
-.ghost {
-  border: 1px solid var(--line);
-  background: transparent;
-  color: var(--ink);
+@media (prefers-reduced-motion: reduce) {
+  .track,
+  .track::after {
+    transition: none;
+  }
 }
 
 /* Pilotos: el 1 es el más grande, el inicio de cada pulso compuesto (6/8,

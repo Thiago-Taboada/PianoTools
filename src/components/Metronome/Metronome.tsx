@@ -17,7 +17,7 @@ interface MetronomeProps {
   locked?: boolean;
 }
 
-/** Controles del metrónomo: tempo, compás, volumen, marcha/parada y luces. */
+/** Controles del metrónomo: interruptor, tempo, compás, volumen y luces. */
 export function Metronome({ metronome, locked = false }: MetronomeProps) {
   const { running, toggle, bpm, setBpm, meter, setMeter, volume, setVolume, beat } =
     metronome;
@@ -59,15 +59,17 @@ export function Metronome({ metronome, locked = false }: MetronomeProps) {
           onChange={(event) => setVolume(Number(event.target.value) / 100)}
         />
       </label>
-      <button
-        type="button"
-        className={running ? styles.ghost : styles.primary}
-        aria-pressed={running}
-        disabled={locked}
-        onClick={toggle}
-      >
-        {running ? 'Parar' : 'Metrónomo'}
-      </button>
+      <label className={styles.switch}>
+        <input
+          type="checkbox"
+          role="switch"
+          checked={running}
+          disabled={locked}
+          onChange={toggle}
+        />
+        <span className={styles.track} aria-hidden="true" />
+        Metrónomo
+      </label>
       <div className={styles.beats} aria-hidden="true">
         {Array.from({ length: meter.clicks }, (_, index) => (
           <span

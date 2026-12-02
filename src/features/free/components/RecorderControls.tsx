@@ -5,6 +5,8 @@ type Recorder = ReturnType<typeof useRecorder>;
 
 interface RecorderControlsProps {
   recorder: Recorder;
+  /** Vuelve a abrir la vista previa de la grabación terminada. */
+  onShowRecording: () => void;
 }
 
 function formatTime(seconds: number): string {
@@ -12,9 +14,9 @@ function formatTime(seconds: number): string {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
 }
 
-/** Botones de grabación: grabar → (cuenta atrás) → detener → descargar o descartar. */
-export function RecorderControls({ recorder }: RecorderControlsProps) {
-  const { phase, notes, elapsed, record, stop, discard, download } = recorder;
+/** Botones de grabación: grabar → (cuenta atrás) → detener → ver la grabación. */
+export function RecorderControls({ recorder, onShowRecording }: RecorderControlsProps) {
+  const { phase, notes, elapsed, recording, record, stop } = recorder;
 
   return (
     <div className={styles.controls} role="group" aria-label="Grabación">
@@ -37,24 +39,15 @@ export function RecorderControls({ recorder }: RecorderControlsProps) {
       ) : null}
 
       {phase === 'done' ? (
-        <>
-          <button
-            type="button"
-            className={styles.primary}
-            disabled={notes.length === 0}
-            onClick={download}
-          >
-            Descargar MIDI
+        recording ? (
+          <button type="button" className={styles.primary} onClick={onShowRecording}>
+            Ver grabación
           </button>
-          <button type="button" className={styles.ghost} onClick={discard}>
-            Descartar
-          </button>
+        ) : (
           <span className={styles.status} role="status">
-            {notes.length === 0
-              ? 'No se grabó ninguna nota'
-              : `${notes.length} notas grabadas`}
+            No se grabó ninguna nota
           </span>
-        </>
+        )
       ) : null}
     </div>
   );

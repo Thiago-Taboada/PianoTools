@@ -6,7 +6,9 @@ import { MidiStatus } from '../components/MidiStatus/MidiStatus';
 import { PianoKeyboard } from '../components/PianoKeyboard/PianoKeyboard';
 import { FlashcardView } from '../features/flashcards/components/FlashcardView';
 import { useFlashcardSession } from '../features/flashcards/hooks/useFlashcardSession';
+import { EditorView } from '../features/editor/components/EditorView';
 import { FreeView } from '../features/free/components/FreeView';
+import type { Recording } from '../core/music/recording';
 import { useFreeModeNotes } from '../features/free/hooks/useFreeModeNotes';
 import { SongsView } from '../features/songs/components/SongsView';
 import { useSongPlayer } from '../features/songs/hooks/useSongPlayer';
@@ -17,10 +19,12 @@ import styles from './App.module.css';
 
 // 'songs': cargar una pieza y tocarla (hoy MIDI en piano roll; más adelante
 // también como partitura: misma pieza, dos vistas).
-type AppMode = 'flashcards' | 'free' | 'songs';
+type AppMode = 'flashcards' | 'free' | 'songs' | 'editor';
 
 export default function App() {
   const [mode, setMode] = useState<AppMode>('flashcards');
+  // Lo que se edita en el Editor: la grabación del modo libre o un MIDI abierto allí.
+  const [editing, setEditing] = useState<Recording | null>(null);
   const session = useFlashcardSession();
   const freeNotes = useFreeModeNotes();
   const player = useSongPlayer();
@@ -102,6 +106,7 @@ export default function App() {
           <button type="button" aria-current={mode === 'flashcards' ? 'page' : undefined} onClick={() => setMode('flashcards')}>Flashcards</button>
           <button type="button" aria-current={mode === 'free' ? 'page' : undefined} onClick={() => setMode('free')}>Modo libre</button>
           <button type="button" aria-current={mode === 'songs' ? 'page' : undefined} onClick={() => setMode('songs')}>Tocar</button>
+          <button type="button" aria-current={mode === 'editor' ? 'page' : undefined} onClick={() => setMode('editor')}>Editor</button>
         </nav>
         <label className={styles.volume}>
           Sonido
@@ -134,9 +139,17 @@ export default function App() {
         {mode === 'flashcards' ? (
           <FlashcardView session={session} />
         ) : mode === 'free' ? (
-          <FreeView notes={freeNotes.notes} />
-        ) : (
+          <FreeView
+            notes={freeNotes.notes}
+            onEdit={(recording) => {
+              setEditing(recording);
+              setMode('editor');
+            }}
+          />
+        ) : mode === 'songs' ? (
           <SongsView player={player} />
+        ) : (
+          <EditorView recording={editing} onOpen={setEditing} />
         )}
       </main>
       <footer className={styles.deck}>

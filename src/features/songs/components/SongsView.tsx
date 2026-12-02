@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState, type DragEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { Select } from '../../../components/Select/Select';
+import { ScoreSheet } from '../../../components/ScoreSheet/ScoreSheet';
 import { midiToNoteName } from '../../../core/music/pitch';
+import { measureSeconds, onsetTicks, quantize, secondsPerTick } from '../../../core/notation/quantize';
 import type { useSongPlayer } from '../hooks/useSongPlayer';
 import { PianoRoll } from './PianoRoll';
 import styles from './SongsView.module.css';
@@ -9,6 +11,8 @@ type Player = ReturnType<typeof useSongPlayer>;
 
 const SPEEDS = ['0.5', '0.75', '1'] as const;
 type Speed = (typeof SPEEDS)[number];
+type View = 'roll' | 'score';
+const MEASURE_POLL_MS = 100;
 
 // Con el foco en un control, Espacio es suyo (pulsar el botón, abrir el desplegable).
 const INTERACTIVE_SELECTOR =
@@ -42,6 +46,42 @@ export function SongsView({ player }: SongsViewProps) {
   } = player;
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
+  const [view, setView] = useState<View>('roll');
+  const [activeMeasure, setActiveMeasure] = useState(0);
+  const [nextTick, setNextTick] = useState<number | undefined>(undefined);
+
+  // Misma pieza vista como partitura: cuantizada con el tempo y compás del archivo.
+  const score = useMemo(
+    () =>
+      song
+        ? quantize(song.notes, {
+            bpm: song.tempo,
+            numerator: song.timeSignature.numerator,
+            denominator: song.timeSignature.denominator,
+          })
+        : null,
+    [song],
+  );
+
+  // En la partitura se resaltan el compás que suena y la siguiente nota a
+  // tocar (la posición vive fuera de React; se consulta cada 100 ms).
+  useEffect(() => {
+    if (view !== 'score' || !score) {
+      return;
+    }
+    const measure = measureSeconds(score);
+    const tick = secondsPerTick(score);
+    const onsets = onsetTicks(score);
+    const read = () => {
+      const position = getPosition();
+      setActiveMeasure(Math.max(0, Math.floor(position / measure)));
+      // Media semicorchea de margen: en modo espera la posición se para justo en la nota.
+      setNextTick(onsets.find((onset) => onset >= position / tick - 0.5));
+    };
+    read();
+    const interval = window.setInterval(read, MEASURE_POLL_MS);
+    return () => window.clearInterval(interval);
+  }, [view, score, getPosition]);
 
   // Espacio = reproducir / pausar, sin soltar el teclado.
   useEffect(() => {
@@ -135,6 +175,17 @@ export function SongsView({ player }: SongsViewProps) {
                 }))}
               />
             </label>
+            <label className={styles.label}>
+              Vista
+              <Select<View>
+                value={view}
+                onChange={setView}
+                options={[
+                  { value: 'roll', label: 'Teclas cayendo' },
+                  { value: 'score', label: 'Partitura' },
+                ]}
+              />
+            </label>
             <label
               className={styles.label}
               title="Esperar: la canción se para en cada nota hasta que la toques."
@@ -160,8 +211,12 @@ export function SongsView({ player }: SongsViewProps) {
         ) : null}
       </aside>
 
-      <div className={`${styles.stage} ${dragging ? styles.dragging : ''}`}>
-        {song && range ? (
+      <div
+        className={`${styles.stage} ${view === 'score' && score ? styles.scoreStage : ''} ${dragging ? styles.dragging : ''}`}
+      >
+        {song && score && view === 'score' ? (
+          <ScoreSheet score={score} activeMeasure={activeMeasure} nextTick={nextTick} />
+        ) : song && range ? (
           <PianoRoll notes={song.notes} range={range} getPosition={getPosition} />
         ) : (
           <p className={styles.empty}>

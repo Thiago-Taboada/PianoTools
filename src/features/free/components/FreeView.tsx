@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from 'react';
 import { midiToNoteName } from '../../../core/music/pitch';
+import type { Recording } from '../../../core/music/recording';
 import type { ClefMode } from '../../../core/music/types';
 import { Select } from '../../../components/Select/Select';
 import { Metronome } from '../../../components/Metronome/Metronome';
@@ -7,6 +8,7 @@ import { useMetronome } from '../../../hooks/useMetronome';
 import { NOTE_LIFETIME_MS, type FreeNote } from '../hooks/useFreeModeNotes';
 import { useRecorder } from '../hooks/useRecorder';
 import { RecorderControls } from './RecorderControls';
+import { RecordingPreview } from './RecordingPreview';
 import { FreeNoteGlyph } from './FreeNoteGlyph';
 import { FreeStaff } from './FreeStaff';
 import styles from './FreeView.module.css';
@@ -14,6 +16,8 @@ import styles from './FreeView.module.css';
 interface FreeViewProps {
   /** Notas activas (una ficha por pulsación), provistas por `useFreeModeNotes`. */
   notes: FreeNote[];
+  /** Abre la grabación en el Editor. */
+  onEdit: (recording: Recording) => void;
 }
 
 // Tipo auxiliar para pasar la duración del fade y el desplazamiento horizontal
@@ -30,12 +34,15 @@ const SLOT_WIDTH = 56;
  * debajo. Cada nota persiste ~`NOTE_LIFETIME_MS` y se desvanece con fade (CSS),
  * coexistiendo varias. No contiene lógica musical: reutiliza `pitch.ts`.
  */
-export function FreeView({ notes }: FreeViewProps) {
+export function FreeView({ notes, onEdit }: FreeViewProps) {
   const [clefMode, setClefMode] = useState<ClefMode>('treble');
   // Vive aquí (no dentro de Metronome) porque la grabación usa su tempo y compás.
   const metronome = useMetronome();
   const recorder = useRecorder(metronome);
   const busy = recorder.phase === 'countIn' || recorder.phase === 'recording';
+  // La vista previa se abre sola con cada grabación nueva; al cerrarla se recuerda cuál.
+  const [closedPreview, setClosedPreview] = useState<Recording | null>(null);
+  const { recording } = recorder;
 
   return (
     <section className={styles.stage}>
@@ -53,7 +60,7 @@ export function FreeView({ notes }: FreeViewProps) {
           />
         </label>
         <Metronome metronome={metronome} locked={busy} />
-        <RecorderControls recorder={recorder} />
+        <RecorderControls recorder={recorder} onShowRecording={() => setClosedPreview(null)} />
       </div>
       <div
         className={`${styles.paper} ${clefMode === 'both' ? styles.grandStaff : ''}`}
@@ -93,6 +100,14 @@ export function FreeView({ notes }: FreeViewProps) {
           )}
         </div>
       </div>
+      {recording && recording !== closedPreview ? (
+        <RecordingPreview
+          recording={recording}
+          onEdit={() => onEdit(recording)}
+          onDiscard={recorder.discard}
+          onClose={() => setClosedPreview(recording)}
+        />
+      ) : null}
     </section>
   );
 }

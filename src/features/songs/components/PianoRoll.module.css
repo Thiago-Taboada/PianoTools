@@ -4,7 +4,11 @@
   --roll-octave: rgba(255, 255, 255, 0.12);
   --roll-black-note: #b25d0f;
   --roll-active: #ffd2a6;
+  /* Fuera del flujo: si no, el tamaño interno que el canvas se fija en cada
+     frame empuja la altura del contenedor y el roll crece bajo el teclado. */
+  position: absolute;
+  inset: 0 6px;
   display: block;
-  width: 100%;
+  width: calc(100% - 12px);
   height: 100%;
 }

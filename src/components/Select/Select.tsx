@@ -187,7 +187,11 @@ export function Select<T extends string>({
                 aria-selected={isSelected}
                 tabIndex={-1}
                 className={`${styles.option} ${isActive ? styles.optionActive : ''}`}
-                onClick={() => selectIndex(index)}
+                onClick={(event) => {
+                  // Dentro de un <label>, el clic activaría el trigger y reabriría la lista.
+                  event.preventDefault();
+                  selectIndex(index);
+                }}
                 onMouseEnter={() => setActiveIndex(index)}
               >
                 <span className={styles.check} aria-hidden="true">
