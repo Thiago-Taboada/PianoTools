@@ -13,10 +13,12 @@ type MetronomeState = ReturnType<typeof useMetronome>;
 
 interface MetronomeProps {
   metronome: MetronomeState;
+  /** Bloquea tempo, compás y marcha (p. ej. mientras se graba). */
+  locked?: boolean;
 }
 
 /** Controles del metrónomo: tempo, compás, volumen, marcha/parada y luces. */
-export function Metronome({ metronome }: MetronomeProps) {
+export function Metronome({ metronome, locked = false }: MetronomeProps) {
   const { running, toggle, bpm, setBpm, meter, setMeter, volume, setVolume, beat } =
     metronome;
 
@@ -30,6 +32,7 @@ export function Metronome({ metronome }: MetronomeProps) {
           min={MIN_BPM}
           max={MAX_BPM}
           value={bpm}
+          disabled={locked}
           onChange={(event) => setBpm(Number(event.target.value))}
         />
       </label>
@@ -40,6 +43,7 @@ export function Metronome({ metronome }: MetronomeProps) {
         Compás
         <Select<MeterId>
           value={meter.id}
+          disabled={locked}
           onChange={setMeter}
           options={METERS.map((item) => ({ value: item.id, label: item.id }))}
         />
@@ -59,6 +63,7 @@ export function Metronome({ metronome }: MetronomeProps) {
         type="button"
         className={running ? styles.ghost : styles.primary}
         aria-pressed={running}
+        disabled={locked}
         onClick={toggle}
       >
         {running ? 'Parar' : 'Metrónomo'}

@@ -41,7 +41,13 @@
   color: var(--accent-on);
 }
 
-.primary:hover {
+.primary:disabled,
+.ghost:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.primary:hover:enabled {
   background: #ff9d45;
 }
 

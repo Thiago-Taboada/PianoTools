@@ -5,6 +5,8 @@ import { Select } from '../../../components/Select/Select';
 import { Metronome } from '../../../components/Metronome/Metronome';
 import { useMetronome } from '../../../hooks/useMetronome';
 import { NOTE_LIFETIME_MS, type FreeNote } from '../hooks/useFreeModeNotes';
+import { useRecorder } from '../hooks/useRecorder';
+import { RecorderControls } from './RecorderControls';
 import { FreeNoteGlyph } from './FreeNoteGlyph';
 import { FreeStaff } from './FreeStaff';
 import styles from './FreeView.module.css';
@@ -30,8 +32,10 @@ const SLOT_WIDTH = 56;
  */
 export function FreeView({ notes }: FreeViewProps) {
   const [clefMode, setClefMode] = useState<ClefMode>('treble');
-  // Vive aquí (no dentro de Metronome) para que la futura grabación use su tempo.
+  // Vive aquí (no dentro de Metronome) porque la grabación usa su tempo y compás.
   const metronome = useMetronome();
+  const recorder = useRecorder(metronome);
+  const busy = recorder.phase === 'countIn' || recorder.phase === 'recording';
 
   return (
     <section className={styles.stage}>
@@ -48,12 +52,18 @@ export function FreeView({ notes }: FreeViewProps) {
             ]}
           />
         </label>
-        <Metronome metronome={metronome} />
+        <Metronome metronome={metronome} locked={busy} />
+        <RecorderControls recorder={recorder} />
       </div>
       <div
         className={`${styles.paper} ${clefMode === 'both' ? styles.grandStaff : ''}`}
       >
         <FreeStaff clefMode={clefMode} />
+        {recorder.phase === 'countIn' ? (
+          <p className={styles.countdown} aria-live="assertive">
+            {recorder.countdown}
+          </p>
+        ) : null}
         <div className={styles.overlay} aria-live="polite">
           {notes.length === 0 ? (
             <p className={styles.hint}>

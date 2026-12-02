@@ -67,6 +67,10 @@ export function useMetronome() {
   const [beat, setBeat] = useState<number | null>(null);
 
   const outputRef = useRef<GainNode | null>(null);
+  // Instante (reloj de audio) del primer clic de la marcha actual; `runId`
+  // reinicia el planificador aunque ya estuviera sonando.
+  const firstClickRef = useRef(0);
+  const [runId, setRunId] = useState(0);
   const bpmRef = useRef(bpm);
   const meterRef = useRef(meter);
 
@@ -90,15 +94,35 @@ export function useMetronome() {
     setMeterState(METERS.find((item) => item.id === id) ?? METERS[2]);
   }, []);
 
-  const toggle = useCallback(() => {
-    if (!running) {
-      // Se crea al pulsar: el navegador solo deja sonar audio tras un gesto.
-      outputRef.current ??= createOutput(volume);
-    }
-    setRunning(!running);
-  }, [running, volume]);
+  /**
+   * Arranca (o reinicia) desde el primer tiempo del compás y devuelve cuándo
+   * sonará ese primer clic en la escala de `performance.now()`, para que otros
+   * (la grabación) cuadren con él.
+   */
+  const start = useCallback((): number => {
+    // Se crea al pulsar: el navegador solo deja sonar audio tras un gesto.
+    outputRef.current ??= createOutput(volume);
+    const context = getAudioContext();
+    firstClickRef.current = context.currentTime + 0.1;
+    setRunning(true);
+    setRunId((id) => id + 1);
+    // getOutputTimestamp descuenta la latencia de salida; si aún no tiene
+    // datos (contexto recién creado) se usa el reloj de audio sin más.
+    const { contextTime, performanceTime } = context.getOutputTimestamp();
+    return performanceTime
+      ? performanceTime + (firstClickRef.current - (contextTime ?? 0)) * 1000
+      : performance.now() + (firstClickRef.current - context.currentTime) * 1000;
+  }, [volume]);
 
   const stop = useCallback(() => setRunning(false), []);
+
+  const toggle = useCallback(() => {
+    if (running) {
+      stop();
+    } else {
+      start();
+    }
+  }, [running, start, stop]);
 
   useEffect(() => {
     const output = outputRef.current;
@@ -106,7 +130,7 @@ export function useMetronome() {
       return;
     }
     const context = getAudioContext();
-    let nextTime = context.currentTime + 0.05;
+    let nextTime = Math.max(firstClickRef.current, context.currentTime + 0.05);
     let count = 0;
     const visualTimers = new Set<number>();
 
@@ -136,11 +160,12 @@ export function useMetronome() {
       visualTimers.forEach((timer) => window.clearTimeout(timer));
       setBeat(null);
     };
-  }, [running]);
+  }, [running, runId]);
 
   return {
     running,
     toggle,
+    start,
     stop,
     bpm,
     setBpm,

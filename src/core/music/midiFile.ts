@@ -52,3 +52,33 @@ export function parseMidiFile(data: ArrayBuffer, fileName: string): MusicalDocum
     })),
   };
 }
+
+/**
+ * Escribe notas (en segundos, como las de `parseMidiFile`) a un archivo MIDI
+ * de una pista, con el tempo y el compás indicados. Las notas no se cuantizan:
+ * se guarda exactamente lo tocado.
+ */
+export function toMidiFile(
+  notes: NoteEvent[],
+  options: { title: string; bpm: number; numerator: number; denominator: number },
+): Uint8Array<ArrayBuffer> {
+  const midi = new Midi();
+  midi.header.name = options.title;
+  midi.header.setTempo(options.bpm);
+  midi.header.timeSignatures.push({
+    ticks: 0,
+    timeSignature: [options.numerator, options.denominator],
+  });
+  const track = midi.addTrack();
+  track.name = 'Piano';
+  for (const note of notes) {
+    track.addNote({
+      midi: note.pitch,
+      time: note.start,
+      duration: note.duration,
+      velocity: note.velocity,
+    });
+  }
+  // Copia a un ArrayBuffer propio: así es un BlobPart válido para descargarlo.
+  return new Uint8Array(midi.toArray());
+}

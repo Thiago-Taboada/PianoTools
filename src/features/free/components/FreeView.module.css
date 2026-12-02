@@ -141,3 +141,19 @@
     }
   }
 }
+
+/* Cuenta atrás antes de grabar, grande sobre el pentagrama. */
+.countdown {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  font-family: var(--font-readout);
+  font-size: 7rem;
+  font-weight: 500;
+  color: var(--lcd-ink);
+  background: color-mix(in srgb, var(--lcd) 70%, transparent);
+  pointer-events: none;
+}
