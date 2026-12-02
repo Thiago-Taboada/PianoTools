@@ -1,0 +1,132 @@
+/* Mismas columnas que el pie de App (.deck: 13rem + teclado, gap 1rem) para que
+   el piano roll quede justo encima de las teclas. */
+.layout {
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 1fr);
+  gap: 1rem;
+  min-height: 16rem;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 0.9rem;
+  background: var(--panel);
+  border: 1px solid #000;
+  border-radius: 6px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+/* Mismo marco que .keys en App (fondo negro, 6px a los lados), así los
+   carriles coinciden con las teclas. */
+.stage {
+  position: relative;
+  display: grid;
+  padding: 0 6px;
+  background: #000;
+  border-radius: 4px;
+  box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.8);
+  overflow: hidden;
+}
+
+.dragging {
+  outline: 2px dashed var(--accent);
+  outline-offset: -4px;
+}
+
+.empty {
+  align-self: center;
+  justify-self: center;
+  margin: 0;
+  padding: 1.5rem;
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.6;
+}
+
+.meta {
+  display: grid;
+  gap: 0.25rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.title {
+  color: var(--ink);
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.transport {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.label {
+  display: grid;
+  gap: 0.4rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.status {
+  margin: auto 0 0;
+  font-family: var(--font-readout);
+  font-size: 0.85rem;
+  color: var(--ink);
+}
+
+.error {
+  margin: 0;
+  color: var(--led-bad);
+  font-size: 0.85rem;
+}
+
+.primary,
+.ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  border-radius: 4px;
+  padding: 0.7rem 1rem;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.primary {
+  border: 0;
+  background: var(--accent);
+  color: var(--accent-on);
+  box-shadow: 0 0 14px rgba(255, 138, 31, 0.35);
+}
+
+.primary:hover {
+  background: #ff9d45;
+}
+
+.ghost {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+}
+
+.kbd {
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  padding: 0.05rem 0.3rem;
+  font-family: var(--font-readout);
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  opacity: 0.7;
+}

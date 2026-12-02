@@ -8,15 +8,22 @@ import { FlashcardView } from '../features/flashcards/components/FlashcardView';
 import { useFlashcardSession } from '../features/flashcards/hooks/useFlashcardSession';
 import { FreeView } from '../features/free/components/FreeView';
 import { useFreeModeNotes } from '../features/free/hooks/useFreeModeNotes';
+import { SongsView } from '../features/songs/components/SongsView';
+import { useSongPlayer } from '../features/songs/hooks/useSongPlayer';
 import { useMidiInput } from '../hooks/useMidiInput';
+import { PIANO_SOUNDS, usePianoSound, type PianoSoundId } from '../hooks/usePianoSound';
+import { Select } from '../components/Select/Select';
 import styles from './App.module.css';
 
-type AppMode = 'flashcards' | 'free' | 'sheet' | 'piano-roll';
+// 'songs': cargar una pieza y tocarla (hoy MIDI en piano roll; más adelante
+// también como partitura: misma pieza, dos vistas).
+type AppMode = 'flashcards' | 'free' | 'songs';
 
 export default function App() {
   const [mode, setMode] = useState<AppMode>('flashcards');
   const session = useFlashcardSession();
   const freeNotes = useFreeModeNotes();
+  const player = useSongPlayer();
 
   // Dispatcher MIDI estable: delega cada evento a flashcards (que sigue
   // recibiendo y evaluando igual) y al modo libre. No filtra por modo, así su
@@ -25,15 +32,19 @@ export default function App() {
   // sean identificadores simples.
   const handleFlashcardMidi = session.handleMidiEvent;
   const handleFreeMidi = freeNotes.handleMidiEvent;
+  const handleSongMidi = player.handleMidiEvent;
   const handleMidi = useCallback(
     (event: NormalizedMidiNote | null) => {
       handleFlashcardMidi(event);
       handleFreeMidi(event);
+      handleSongMidi(event);
     },
-    [handleFlashcardMidi, handleFreeMidi],
+    [handleFlashcardMidi, handleFreeMidi, handleSongMidi],
   );
 
   const midi = useMidiInput(handleMidi);
+  // Sonido del piano virtual en todas las pestañas; volumen global en la cabecera.
+  const piano = usePianoSound();
 
   // Al salir del modo libre, limpiar las fichas y sus timers para no acumular
   // estado colgado al volver.
@@ -43,6 +54,15 @@ export default function App() {
       clearFreeNotes();
     }
   }, [mode, clearFreeNotes]);
+
+  // La canción no sigue sonando en otra pestaña.
+  const { pause: pauseSong } = player;
+  useEffect(() => {
+    if (mode !== 'songs') {
+      pauseSong();
+    }
+  }, [mode, pauseSong]);
+  const songActive = mode === 'songs' && player.song !== null;
 
   const practiceActive =
     mode === 'flashcards' && session.practiceMode && session.exercise !== null;
@@ -65,7 +85,7 @@ export default function App() {
     return exercise.expectedPitches;
   })();
 
-  const targetPitches = practiceTargets;
+  const targetPitches = songActive ? player.targets : practiceTargets;
   const fingerings =
     practiceActive && practiceTargets
       ? suggestFingerings(practiceTargets, session.exercise!.clef)
@@ -81,9 +101,33 @@ export default function App() {
         <nav className={styles.nav} aria-label="Modos">
           <button type="button" aria-current={mode === 'flashcards' ? 'page' : undefined} onClick={() => setMode('flashcards')}>Flashcards</button>
           <button type="button" aria-current={mode === 'free' ? 'page' : undefined} onClick={() => setMode('free')}>Modo libre</button>
-          <button type="button" className={styles.soon} title="Próximamente" aria-label="Partitura (próximamente)" aria-current={mode === 'sheet' ? 'page' : undefined} onClick={() => setMode('sheet')}>Partitura</button>
-          <button type="button" className={styles.soon} title="Próximamente" aria-label="Piano Roll (próximamente)" aria-current={mode === 'piano-roll' ? 'page' : undefined} onClick={() => setMode('piano-roll')}>Piano Roll</button>
+          <button type="button" aria-current={mode === 'songs' ? 'page' : undefined} onClick={() => setMode('songs')}>Tocar</button>
         </nav>
+        <label className={styles.volume}>
+          Sonido
+          <Select<PianoSoundId>
+            value={piano.sound}
+            onChange={piano.setSound}
+            options={Object.entries(PIANO_SOUNDS).map(([value, sound]) => ({
+              value: value as PianoSoundId,
+              label: sound.label,
+            }))}
+          />
+        </label>
+        <label
+          className={styles.volume}
+          title="Sonido de las notas que tocas. Bájalo a 0 si tu teclado ya suena."
+        >
+          Piano {Math.round(piano.volume * 100)} %
+          <input
+            type="range"
+            min={0}
+            max={100}
+            aria-label="Volumen del piano"
+            value={Math.round(piano.volume * 100)}
+            onChange={(event) => piano.setVolume(Number(event.target.value) / 100)}
+          />
+        </label>
         <MidiStatus status={midi.status} devices={midi.devices} selectedDeviceId={midi.selectedDeviceId} errorMessage={midi.errorMessage} onSelectDevice={midi.selectDevice} />
       </header>
       <main className={styles.main}>
@@ -92,19 +136,13 @@ export default function App() {
         ) : mode === 'free' ? (
           <FreeView notes={freeNotes.notes} />
         ) : (
-          <section className={styles.placeholder}>
-            <p>
-              {mode === 'sheet'
-                ? 'Próximamente: abre una partitura MusicXML y practícala aquí con tu teclado.'
-                : 'Próximamente: practica con notas que caen hacia el teclado, al estilo piano roll.'}
-            </p>
-          </section>
+          <SongsView player={player} />
         )}
       </main>
       <footer className={styles.deck}>
         <IncomingNotes notes={midi.recentNotes} />
         <div className={styles.keys}>
-          <PianoKeyboard pressedPitches={midi.pressedPitches} targetPitches={targetPitches} fingerings={fingerings} />
+          <PianoKeyboard pressedPitches={midi.pressedPitches} targetPitches={targetPitches} fingerings={fingerings} start={songActive ? player.range?.start : undefined} end={songActive ? player.range?.end : undefined} />
         </div>
       </footer>
     </div>

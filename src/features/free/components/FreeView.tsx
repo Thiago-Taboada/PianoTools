@@ -2,6 +2,8 @@ import { useState, type CSSProperties } from 'react';
 import { midiToNoteName } from '../../../core/music/pitch';
 import type { ClefMode } from '../../../core/music/types';
 import { Select } from '../../../components/Select/Select';
+import { Metronome } from '../../../components/Metronome/Metronome';
+import { useMetronome } from '../../../hooks/useMetronome';
 import { NOTE_LIFETIME_MS, type FreeNote } from '../hooks/useFreeModeNotes';
 import { FreeNoteGlyph } from './FreeNoteGlyph';
 import { FreeStaff } from './FreeStaff';
@@ -28,6 +30,8 @@ const SLOT_WIDTH = 56;
  */
 export function FreeView({ notes }: FreeViewProps) {
   const [clefMode, setClefMode] = useState<ClefMode>('treble');
+  // Vive aquí (no dentro de Metronome) para que la futura grabación use su tempo.
+  const metronome = useMetronome();
 
   return (
     <section className={styles.stage}>
@@ -44,6 +48,7 @@ export function FreeView({ notes }: FreeViewProps) {
             ]}
           />
         </label>
+        <Metronome metronome={metronome} />
       </div>
       <div
         className={`${styles.paper} ${clefMode === 'both' ? styles.grandStaff : ''}`}

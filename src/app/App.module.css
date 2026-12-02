@@ -76,16 +76,6 @@
   color: var(--ink);
 }
 
-/* Modos aún no disponibles: serigrafía apagada, siguen siendo navegables. */
-.nav button.soon {
-  color: color-mix(in srgb, var(--muted) 55%, transparent);
-}
-
-.nav button.soon:hover,
-.nav button.soon[aria-current='page'] {
-  color: var(--muted);
-}
-
 .nav button[aria-current='page']::before {
   background: var(--accent);
   box-shadow: 0 0 8px rgba(255, 138, 31, 0.8);
@@ -102,14 +92,6 @@
 
 .main > * {
   flex: 1 0 auto;
-}
-
-.placeholder {
-  background: var(--field);
-  border: 1px solid #000;
-  border-radius: 8px;
-  padding: 2rem;
-  color: var(--muted);
 }
 
 .deck {
@@ -139,4 +121,21 @@
   .deck {
     padding: 0.6rem 1.5rem 0.8rem;
   }
+}
+
+/* Volumen global del piano virtual, en la cabecera junto al estado MIDI. */
+.volume {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.volume input {
+  width: 7rem;
+  accent-color: var(--accent);
 }

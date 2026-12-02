@@ -1,0 +1,89 @@
+.metronome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.9rem 1.4rem;
+}
+
+.label {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 9rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.slider {
+  width: 100%;
+  min-height: 2.6rem;
+  accent-color: var(--accent);
+}
+
+.primary,
+.ghost {
+  min-height: 2.6rem;
+  padding: 0 1rem;
+  border-radius: 4px;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.primary {
+  border: 0;
+  background: var(--accent);
+  color: var(--accent-on);
+}
+
+.primary:hover {
+  background: #ff9d45;
+}
+
+.ghost {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+}
+
+/* Pilotos: el 1 es el más grande, el inicio de cada pulso compuesto (6/8,
+   12/8) mediano; se enciende el que suena. */
+.beats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.6rem;
+}
+
+.beat {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--led-off);
+}
+
+.medium {
+  width: 11px;
+  height: 11px;
+}
+
+.strong {
+  width: 14px;
+  height: 14px;
+}
+
+.on {
+  background: var(--accent);
+  box-shadow: 0 0 8px rgba(255, 138, 31, 0.8);
+}
+
+.strong.on {
+  background: var(--led-ok);
+  box-shadow: 0 0 8px rgba(70, 224, 138, 0.8);
+}

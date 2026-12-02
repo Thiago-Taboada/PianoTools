@@ -1,0 +1,176 @@
+import { useEffect, useRef, useState, type DragEvent } from 'react';
+import { Select } from '../../../components/Select/Select';
+import { midiToNoteName } from '../../../core/music/pitch';
+import type { useSongPlayer } from '../hooks/useSongPlayer';
+import { PianoRoll } from './PianoRoll';
+import styles from './SongsView.module.css';
+
+type Player = ReturnType<typeof useSongPlayer>;
+
+const SPEEDS = ['0.5', '0.75', '1'] as const;
+type Speed = (typeof SPEEDS)[number];
+
+// Con el foco en un control, Espacio es suyo (pulsar el botón, abrir el desplegable).
+const INTERACTIVE_SELECTOR =
+  'button, input, select, textarea, a, [role="listbox"], [role="option"]';
+
+interface SongsViewProps {
+  player: Player;
+}
+
+/**
+ * Tocar: abrir un archivo (hoy MIDI; botón o arrastrar) y tocarlo con notas que caen
+ * hacia el teclado. Mismas columnas que el pie (13rem + teclado) para que el
+ * piano roll quede alineado con las teclas de abajo.
+ */
+export function SongsView({ player }: SongsViewProps) {
+  const {
+    song,
+    error,
+    loadFile,
+    playing,
+    togglePlay,
+    restart,
+    speed,
+    setSpeed,
+    waitMode,
+    setWaitMode,
+    waiting,
+    targets,
+    range,
+    getPosition,
+  } = player;
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
+
+  // Espacio = reproducir / pausar, sin soltar el teclado.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== ' ' || event.repeat || !song) {
+        return;
+      }
+      if ((event.target as Element | null)?.closest(INTERACTIVE_SELECTOR)) {
+        return;
+      }
+      event.preventDefault();
+      togglePlay();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [song, togglePlay]);
+
+  const onDrop = (event: DragEvent) => {
+    event.preventDefault();
+    setDragging(false);
+    const file = event.dataTransfer.files[0];
+    if (file) {
+      void loadFile(file);
+    }
+  };
+
+  return (
+    <section
+      className={styles.layout}
+      onDragOver={(event) => {
+        event.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={onDrop}
+    >
+      <aside className={styles.panel}>
+        <button
+          type="button"
+          className={song ? styles.ghost : styles.primary}
+          onClick={() => inputRef.current?.click()}
+        >
+          Abrir archivo
+        </button>
+        <input
+          ref={inputRef}
+          type="file"
+          accept=".mid,.midi,audio/midi"
+          hidden
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file) {
+              void loadFile(file);
+            }
+            event.target.value = ''; // permite reabrir el mismo archivo
+          }}
+        />
+
+        {error ? <p className={styles.error} role="alert">{error}</p> : null}
+
+        {song ? (
+          <>
+            <div className={styles.meta}>
+              <strong className={styles.title}>{song.title}</strong>
+              <span>
+                {song.tempo} BPM · {song.notes.length} notas
+              </span>
+            </div>
+            <div className={styles.transport}>
+              <button
+                type="button"
+                className={styles.primary}
+                aria-keyshortcuts="Space"
+                onClick={togglePlay}
+              >
+                {playing ? 'Pausa' : 'Reproducir'}
+                <kbd className={styles.kbd}>Espacio</kbd>
+              </button>
+              <button type="button" className={styles.ghost} onClick={restart}>
+                Reiniciar
+              </button>
+            </div>
+            <label className={styles.label}>
+              Velocidad
+              <Select<Speed>
+                value={String(speed) as Speed}
+                onChange={(value) => setSpeed(Number(value))}
+                options={SPEEDS.map((value) => ({
+                  value,
+                  label: `${Math.round(Number(value) * 100)} %`,
+                }))}
+              />
+            </label>
+            <label
+              className={styles.label}
+              title="Esperar: la canción se para en cada nota hasta que la toques."
+            >
+              Modo
+              <Select<'wait' | 'flow'>
+                value={waitMode ? 'wait' : 'flow'}
+                onChange={(value) => setWaitMode(value === 'wait')}
+                options={[
+                  { value: 'wait', label: 'Esperar mis notas' },
+                  { value: 'flow', label: 'Seguir el ritmo' },
+                ]}
+              />
+            </label>
+            <p className={styles.status} role="status" aria-live="polite">
+              {waiting
+                ? `Toca ${targets.map((pitch) => midiToNoteName(pitch)).join(' · ')}`
+                : playing
+                  ? 'Sonando…'
+                  : 'En pausa'}
+            </p>
+          </>
+        ) : null}
+      </aside>
+
+      <div className={`${styles.stage} ${dragging ? styles.dragging : ''}`}>
+        {song && range ? (
+          <PianoRoll notes={song.notes} range={range} getPosition={getPosition} />
+        ) : (
+          <p className={styles.empty}>
+            Arrastra aquí un archivo o pulsa «Abrir archivo». Por ahora, MIDI (.mid).
+            <br />
+            Las notas caerán hacia el teclado y podrás tocarlas.
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}

@@ -1,0 +1,10 @@
+.roll {
+  /* Colores propios del roll (el canvas los lee con getComputedStyle). */
+  --roll-lane: rgba(255, 255, 255, 0.035);
+  --roll-octave: rgba(255, 255, 255, 0.12);
+  --roll-black-note: #b25d0f;
+  --roll-active: #ffd2a6;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
