@@ -10,14 +10,16 @@ export type RecorderPhase = 'idle' | 'countIn' | 'recording' | 'done';
 // (anticipación humana); antes de eso es de la cuenta atrás y se ignora.
 const EARLY_TOLERANCE_MS = 150;
 const TICK_MS = 100;
+// Cuenta atrás sin metrónomo: 3 segundos.
+const SILENT_COUNT_IN = 3;
 
 type Metronome = ReturnType<typeof useMetronome>;
 
 /**
  * Grabación del modo libre con el tempo y compás actuales. Respeta el
  * interruptor del metrónomo: encendido → se reinicia desde el 1, un compás de
- * cuenta atrás y sigue sonando; apagado → graba ya, en silencio, y el tiempo 0
- * es la primera nota. Guarda cada nota (MIDI o A–K) con inicio y duración
+ * cuenta atrás y sigue sonando; apagado → cuenta atrás de 3 s en silencio, y
+ * el tiempo 0 es la primera nota. Guarda cada nota (MIDI o A–K) con inicio y duración
  * exactos (la partitura se cuantiza aparte, en `core/notation`). Expone
  * `recording` para la vista previa, la descarga y el Editor.
  */
@@ -44,20 +46,21 @@ export function useRecorder(metronome: Metronome) {
   const record = useCallback(() => {
     const { bpm, meter } = metronome;
     settingsRef.current = { bpm, meter };
-    beatMsRef.current = (60 / bpm / meter.perBeat) * 1000;
     alignToFirstNoteRef.current = !metronomeRunning;
     // Con metrónomo: se reinicia desde el 1 y la cuenta atrás es un compás de
-    // clics. Sin él: se graba ya, en silencio, con el tempo y compás elegidos.
-    t0Ref.current = metronomeRunning
-      ? startMetronome() + meter.clicks * beatMsRef.current
-      : performance.now();
+    // clics (al tempo). Sin él: 3, 2, 1 en silencio, de segundo en segundo.
+    // `beatMsRef` = lo que dura cada número de la cuenta atrás.
+    beatMsRef.current = metronomeRunning ? (60 / bpm / meter.perBeat) * 1000 : 1000;
+    const steps = metronomeRunning ? meter.clicks : SILENT_COUNT_IN;
+    t0Ref.current =
+      (metronomeRunning ? startMetronome() : performance.now()) + steps * beatMsRef.current;
     notesRef.current = [];
     openRef.current = new Map();
     setNotes([]);
     setRecording(null);
     setElapsed(0);
-    setCountdown(meter.clicks);
-    setPhase(metronomeRunning ? 'countIn' : 'recording');
+    setCountdown(steps);
+    setPhase('countIn');
   }, [metronome, metronomeRunning, startMetronome]);
 
   const finish = useCallback(() => {

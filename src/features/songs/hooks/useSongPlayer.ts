@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { NormalizedMidiNote } from '../../../core/midi/types';
 import { parseMidiFile } from '../../../core/music/midiFile';
 import type { MusicalDocument } from '../../../core/music/types';
+import { trebleTest } from '../../../core/notation/quantize';
 import {
   groupByOnset,
   keyboardRangeFor,
@@ -11,11 +12,18 @@ import {
 
 /** Segundos de cuenta atrás al empezar, para que las primeras notas caigan. */
 export const LEAD_IN_S = 2;
+/** Segundos de cuenta atrás (3, 2, 1) al pulsar Reproducir. */
+export const COUNTDOWN_S = 3;
 // En modo espera, una nota tocada hasta este margen (s) antes de que llegue a
 // la línea cuenta como acierto: nadie toca exactamente a tiempo.
 const EARLY_HIT_S = 0.2;
 
 const EMPTY: number[] = [];
+// Al reanudar o saltar, no se tocan de golpe las notas de acompañamiento que ya pasaron.
+const ACCOMPANY_LATE_S = 0.25;
+
+/** Qué mano toca el usuario: las dos, o solo la de sol (derecha) o la de fa (izquierda). */
+export type Hand = 'both' | 'treble' | 'bass';
 
 /**
  * Reproductor de una canción cargada (MIDI): transporte, velocidad y modo
@@ -25,7 +33,7 @@ const EMPTY: number[] = [];
  * propio bucle sin re-renderizar React a 60 fps; el estado de React solo
  * cambia en eventos discretos (play/pausa, notas objetivo, espera).
  */
-export function useSongPlayer() {
+export function useSongPlayer(playNotes: (pitches: number[], seconds: number) => void) {
   const [song, setSong] = useState<MusicalDocument | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -34,6 +42,12 @@ export function useSongPlayer() {
   // Notas que el teclado debe marcar ahora y si el modo espera está parado.
   const [targets, setTargets] = useState<number[]>(EMPTY);
   const [waiting, setWaiting] = useState(false);
+  const [hand, setHandState] = useState<Hand>('both');
+  // La mano que no toca el usuario: suena sola (acompañamiento) o en silencio.
+  const [accompany, setAccompany] = useState(true);
+  // Segundos que faltan para arrancar tras pulsar Reproducir (null = sin cuenta).
+  const [countdown, setCountdown] = useState<number | null>(null);
+  const countdownTimerRef = useRef<number | null>(null);
 
   const anchorPosRef = useRef(-LEAD_IN_S);
   const anchorTimeRef = useRef(0);
@@ -44,7 +58,20 @@ export function useSongPlayer() {
   const nextGroupRef = useRef(0);
   const hitRef = useRef<Set<number>>(new Set());
 
-  const groups = useMemo(() => (song ? groupByOnset(song.notes) : []), [song]);
+  // Las notas del usuario (esperas y teclas marcadas) y las de la otra mano.
+  const { mine, others } = useMemo(() => {
+    const notes = song?.notes ?? EMPTY_NOTES;
+    if (hand === 'both') {
+      return { mine: notes, others: EMPTY_NOTES };
+    }
+    const isTreble = trebleTest(notes);
+    const ownHand = (note: (typeof notes)[number]) => isTreble(note) === (hand === 'treble');
+    return { mine: notes.filter(ownHand), others: notes.filter((note) => !ownHand(note)) };
+  }, [song, hand]);
+  const groups = useMemo(() => groupByOnset(mine), [mine]);
+  const accompaniment = accompany ? others : EMPTY_NOTES;
+  // Siguiente nota de acompañamiento por sonar.
+  const accompanyIndexRef = useRef(0);
   const end = useMemo(() => (song ? songEnd(song.notes) : 0), [song]);
   const range = useMemo(
     () => (song ? keyboardRangeFor(song.notes) : undefined),
@@ -75,11 +102,20 @@ export function useSongPlayer() {
     setWaiting(value);
   };
 
+  const cancelCountdown = useCallback(() => {
+    if (countdownTimerRef.current !== null) {
+      window.clearInterval(countdownTimerRef.current);
+      countdownTimerRef.current = null;
+    }
+    setCountdown(null);
+  }, []);
+
   const pause = useCallback(() => {
+    cancelCountdown();
     reanchor();
     playingRef.current = false;
     setPlaying(false);
-  }, [reanchor]);
+  }, [reanchor, cancelCountdown]);
 
   const restart = useCallback(() => {
     reanchor(-LEAD_IN_S);
@@ -97,17 +133,37 @@ export function useSongPlayer() {
       restart();
     }
     reanchor();
+    const from = getPosition() - ACCOMPANY_LATE_S;
+    const index = accompaniment.findIndex((note) => note.start >= from);
+    accompanyIndexRef.current = index === -1 ? accompaniment.length : index;
     playingRef.current = true;
     setPlaying(true);
-  }, [song, end, getPosition, reanchor, restart]);
+  }, [song, end, getPosition, reanchor, restart, accompaniment]);
 
+  // Reproducir arranca tras una cuenta atrás de COUNTDOWN_S; pulsar otra vez
+  // (o pausar) durante la cuenta la cancela.
   const togglePlay = useCallback(() => {
-    if (playingRef.current) {
+    if (playingRef.current || countdownTimerRef.current !== null) {
       pause();
-    } else {
-      play();
+      return;
     }
-  }, [pause, play]);
+    if (!song) {
+      return;
+    }
+    let left = COUNTDOWN_S;
+    setCountdown(left);
+    countdownTimerRef.current = window.setInterval(() => {
+      left -= 1;
+      if (left > 0) {
+        setCountdown(left);
+        return;
+      }
+      cancelCountdown();
+      play();
+    }, 1000);
+  }, [song, pause, play, cancelCountdown]);
+
+  useEffect(() => cancelCountdown, [cancelCountdown]);
 
   const setSpeed = useCallback(
     (value: number) => {
@@ -133,6 +189,7 @@ export function useSongPlayer() {
     async (file: File) => {
       try {
         const doc = parseMidiFile(await file.arrayBuffer(), file.name);
+        cancelCountdown();
         playingRef.current = false;
         setPlaying(false);
         setSong(doc);
@@ -142,7 +199,7 @@ export function useSongPlayer() {
         setError(cause instanceof Error ? cause.message : 'No se pudo leer el archivo.');
       }
     },
-    [restart],
+    [restart, cancelCountdown],
   );
 
   // Pasa al siguiente acorde en modo espera y reanuda desde donde se paró.
@@ -183,9 +240,22 @@ export function useSongPlayer() {
         }
       }
 
+      // Acompañamiento: suena la otra mano al llegar cada nota (también si el
+      // modo espera está parado justo en ese instante).
+      while (
+        accompanyIndexRef.current < accompaniment.length &&
+        accompaniment[accompanyIndexRef.current].start <= position
+      ) {
+        const note = accompaniment[accompanyIndexRef.current];
+        if (note.start >= position - ACCOMPANY_LATE_S) {
+          playNotes([note.pitch], note.duration / speedRef.current);
+        }
+        accompanyIndexRef.current += 1;
+      }
+
       const nextTargets = waitingRef.current
         ? group.pitches.filter((pitch) => !hitRef.current.has(pitch))
-        : pitchesSoundingAt(song?.notes ?? EMPTY_NOTES, position);
+        : pitchesSoundingAt(mine, position);
       const key = nextTargets.join(',');
       if (key !== lastTargets) {
         lastTargets = key;
@@ -203,7 +273,33 @@ export function useSongPlayer() {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [playing, groups, end, song, getPosition, reanchor, advanceGroup]);
+  }, [playing, groups, end, mine, accompaniment, playNotes, getPosition, reanchor, advanceGroup]);
+
+  // Al cambiar de mano, la próxima espera es el primer acorde de la nueva mano
+  // que aún no ha pasado (solo refs; el estado lo limpia `setHand`).
+  useEffect(() => {
+    const position = anchorPosRef.current;
+    const index = groups.findIndex((group) => group.time >= position - 1e-3);
+    nextGroupRef.current = index === -1 ? groups.length : index;
+    hitRef.current = new Set();
+  }, [groups]);
+
+  // Igual con el acompañamiento si se activa o cambia en marcha.
+  useEffect(() => {
+    const from = anchorPosRef.current - ACCOMPANY_LATE_S;
+    const index = accompaniment.findIndex((note) => note.start >= from);
+    accompanyIndexRef.current = index === -1 ? accompaniment.length : index;
+  }, [accompaniment]);
+
+  const setHand = useCallback(
+    (value: Hand) => {
+      reanchor();
+      setWaitingBoth(false);
+      setTargets(EMPTY);
+      setHandState(value);
+    },
+    [reanchor],
+  );
 
   const handleMidiEvent = useCallback(
     (event: NormalizedMidiNote | null) => {
@@ -234,6 +330,7 @@ export function useSongPlayer() {
     error,
     loadFile,
     playing,
+    countdown,
     togglePlay,
     pause,
     restart,
@@ -241,6 +338,10 @@ export function useSongPlayer() {
     setSpeed,
     waitMode,
     setWaitMode,
+    hand,
+    setHand,
+    accompany,
+    setAccompany,
     waiting,
     targets,
     range,

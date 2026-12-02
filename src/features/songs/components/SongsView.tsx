@@ -2,8 +2,13 @@ import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { Select } from '../../../components/Select/Select';
 import { ScoreSheet } from '../../../components/ScoreSheet/ScoreSheet';
 import { midiToSolfege } from '../../../core/music/pitch';
-import { measureSeconds, onsetTicks, quantize, secondsPerTick } from '../../../core/notation/quantize';
-import type { useSongPlayer } from '../hooks/useSongPlayer';
+import {
+  measureSeconds,
+  onsetTicks,
+  quantize,
+  secondsPerTick,
+} from '../../../core/notation/quantize';
+import type { Hand, useSongPlayer } from '../hooks/useSongPlayer';
 import { PianoRoll } from './PianoRoll';
 import styles from './SongsView.module.css';
 
@@ -33,12 +38,17 @@ export function SongsView({ player }: SongsViewProps) {
     error,
     loadFile,
     playing,
+    countdown,
     togglePlay,
     restart,
     speed,
     setSpeed,
     waitMode,
     setWaitMode,
+    hand,
+    setHand,
+    accompany,
+    setAccompany,
     waiting,
     targets,
     range,
@@ -135,15 +145,21 @@ export function SongsView({ player }: SongsViewProps) {
           <p className={styles.status} role="status" aria-live="polite">
             {!song
               ? 'Abre un MIDI para empezar'
-              : waiting
-                ? `Toca ${targets.map((pitch) => midiToSolfege(pitch)).join(' · ')}`
-                : playing
-                  ? 'Sonando…'
-                  : 'En pausa'}
+              : countdown !== null
+                ? `Empieza en ${countdown}…`
+                : waiting
+                  ? `Toca ${targets.map((pitch) => midiToSolfege(pitch)).join(' · ')}`
+                  : playing
+                    ? 'Sonando…'
+                    : 'En pausa'}
           </p>
         </div>
 
-        {error ? <p className={styles.error} role="alert">{error}</p> : null}
+        {error ? (
+          <p className={styles.error} role="alert">
+            {error}
+          </p>
+        ) : null}
 
         {song ? (
           <>
@@ -154,7 +170,7 @@ export function SongsView({ player }: SongsViewProps) {
                 aria-keyshortcuts="Space"
                 onClick={togglePlay}
               >
-                {playing ? 'Pausa' : 'Reproducir'}
+                {playing ? 'Pausa' : countdown !== null ? 'Cancelar' : 'Reproducir'}
                 <kbd className={styles.kbd}>Espacio</kbd>
               </button>
               <button type="button" className={styles.ghost} onClick={restart}>
@@ -198,6 +214,34 @@ export function SongsView({ player }: SongsViewProps) {
                   ]}
                 />
               </label>
+              <label
+                className={styles.label}
+                title="Las claves salen de las pistas del archivo; si solo hay una, se reparten en el Do4."
+              >
+                Tocar
+                <Select<Hand>
+                  value={hand}
+                  onChange={setHand}
+                  options={[
+                    { value: 'both', label: 'Ambas claves' },
+                    { value: 'treble', label: 'Clave de sol' },
+                    { value: 'bass', label: 'Clave de fa' },
+                  ]}
+                />
+              </label>
+              {hand !== 'both' ? (
+                <label className={styles.label}>
+                  Clave no tocada
+                  <Select<'on' | 'off'>
+                    value={accompany ? 'on' : 'off'}
+                    onChange={(value) => setAccompany(value === 'on')}
+                    options={[
+                      { value: 'on', label: 'Acompañamiento' },
+                      { value: 'off', label: 'Silenciada' },
+                    ]}
+                  />
+                </label>
+              ) : null}
             </div>
           </>
         ) : null}
@@ -225,20 +269,28 @@ export function SongsView({ player }: SongsViewProps) {
         />
       </aside>
 
-      <div
-        className={`${styles.stage} ${view === 'score' && score ? styles.scoreStage : ''} ${dragging ? styles.dragging : ''}`}
-      >
-        {song && score && view === 'score' ? (
-          <ScoreSheet score={score} activeMeasure={activeMeasure} nextTick={nextTick} />
-        ) : song && range ? (
-          <PianoRoll notes={song.notes} range={range} getPosition={getPosition} />
-        ) : (
-          <p className={styles.empty}>
-            Arrastra aquí un archivo o pulsa «Abrir archivo». Por ahora, MIDI (.mid).
-            <br />
-            Las notas caerán hacia el teclado y podrás tocarlas.
+      {/* Envoltorio para que la cuenta atrás tape el escenario aunque la partitura tenga scroll. */}
+      <div className={styles.stageWrap}>
+        <div
+          className={`${styles.stage} ${view === 'score' && score ? styles.scoreStage : ''} ${dragging ? styles.dragging : ''}`}
+        >
+          {song && score && view === 'score' ? (
+            <ScoreSheet score={score} activeMeasure={activeMeasure} nextTick={nextTick} />
+          ) : song && range ? (
+            <PianoRoll notes={song.notes} range={range} getPosition={getPosition} />
+          ) : (
+            <p className={styles.empty}>
+              Arrastra aquí un archivo o pulsa «Abrir archivo». Por ahora, MIDI (.mid).
+              <br />
+              Las notas caerán hacia el teclado y podrás tocarlas.
+            </p>
+          )}
+        </div>
+        {countdown !== null ? (
+          <p className={styles.countdown} aria-hidden="true">
+            {countdown}
           </p>
-        )}
+        ) : null}
       </div>
     </section>
   );

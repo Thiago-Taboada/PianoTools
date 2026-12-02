@@ -4,6 +4,9 @@
   --roll-octave: rgba(255, 255, 255, 0.12);
   --roll-black-note: #b25d0f;
   --roll-active: #ffd2a6;
+  /* Mano izquierda (clave de fa): azul guía. */
+  --roll-bass-black-note: #1f6f9c;
+  --roll-bass-active: #c4e9ff;
   /* Fuera del flujo: si no, el tamaño interno que el canvas se fija en cada
      frame empuja la altura del contenedor y el roll crece bajo el teclado. */
   position: absolute;

@@ -31,6 +31,18 @@ export interface Score {
 /** Do4 (60) y por encima a la clave de sol; lo más grave a la de fa. */
 export const SPLIT_PITCH = 60;
 
+/**
+ * Qué notas van en clave de sol (mano derecha). Si vienen en DOS pistas
+ * (archivo con mano derecha e izquierda), la primera es sol y la segunda fa;
+ * si no, se parte por altura en Do4. Lo comparten la partitura y el piano roll.
+ */
+export function trebleTest(notes: NoteEvent[]): (note: NoteEvent) => boolean {
+  const tracks = [...new Set(notes.map((note) => note.track))].sort((a, b) => a - b);
+  return tracks.length === 2
+    ? (note) => note.track === tracks[0]
+    : (note) => note.pitch >= SPLIT_PITCH;
+}
+
 // Figuras en semicorcheas, de mayor a menor (reparto voraz).
 const PIECES: ReadonlyArray<[number, Duration, boolean]> = [
   [16, 'w', false],
@@ -126,9 +138,8 @@ export function onsetTicks(score: Score): number[] {
 
 /**
  * Pasa notas (en segundos) a partitura de piano: rejilla de semicorchea,
- * figuras repartidas de forma voraz y ligadas al cruzar la barra. Si las notas
- * vienen en DOS pistas (archivo con mano derecha e izquierda), la primera va
- * en sol y la segunda en fa; si no, se parte por altura en Do4.
+ * figuras repartidas de forma voraz y ligadas al cruzar la barra; cada nota
+ * va en sol o en fa según `trebleTest`.
  * shortcut: un solo tempo, sin tresillos, voces ni ajustes de cuantización; añadirlos en el Editor.
  */
 export function quantize(
@@ -137,12 +148,12 @@ export function quantize(
 ): Score {
   const sixteenth = secondsPerTick(options);
   const measureTicks = (options.numerator * 16) / options.denominator;
-  const tracks = [...new Set(notes.map((note) => note.track))].sort((a, b) => a - b);
+  const isTreble = trebleTest(notes);
   const ticked = notes.map((note) => {
     const start = Math.round(note.start / sixteenth);
     return {
       pitch: note.pitch,
-      treble: tracks.length === 2 ? note.track === tracks[0] : note.pitch >= SPLIT_PITCH,
+      treble: isTreble(note),
       start,
       end: Math.max(start + 1, Math.round((note.start + note.duration) / sixteenth)),
     };

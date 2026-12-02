@@ -1,8 +1,8 @@
-/* Mismas columnas que el pie de App (.deck: 13rem + teclado, gap 1rem) para que
-   el piano roll quede justo encima de las teclas. */
+/* Mismas columnas que el pie de App (.deck: 15rem + teclado, gap 1rem) para que
+   el piano roll quede justo encima de las teclas. Si cambia uno, cambia el otro. */
 .layout {
   display: grid;
-  grid-template-columns: 13rem minmax(0, 1fr);
+  grid-template-columns: 15rem minmax(0, 1fr);
   /* La fila mide lo que deja .main, no lo que pide el contenido: así nada
      crece por debajo del teclado (el panel y la partitura hacen scroll). */
   grid-template-rows: minmax(0, 1fr);
@@ -23,6 +23,33 @@
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
   overflow-x: hidden;
   overflow-y: auto;
+  /* Barra fina y con su hueco reservado: al aparecer no estrecha los botones. */
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+}
+
+/* Celda del escenario: lo contiene y le pone encima la cuenta atrás. */
+.stageWrap {
+  position: relative;
+  display: grid;
+  min-height: 0;
+}
+
+/* Cuenta atrás (3, 2, 1) al pulsar Reproducir, grande sobre el escenario. */
+.countdown {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  border-radius: 4px;
+  font-family: var(--font-readout);
+  font-size: 7rem;
+  font-weight: 500;
+  color: var(--accent);
+  background: rgba(0, 0, 0, 0.45);
+  pointer-events: none;
 }
 
 /* Mismo marco que .keys en App (fondo negro, 6px a los lados), así los

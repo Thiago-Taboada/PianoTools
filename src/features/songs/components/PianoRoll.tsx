@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { keyRects } from '../../../components/PianoKeyboard/keyLayout';
 import type { NoteEvent } from '../../../core/music/types';
+import { trebleTest } from '../../../core/notation/quantize';
 import styles from './PianoRoll.module.css';
 
 // Segundos de música visibles de arriba abajo.
@@ -38,11 +39,22 @@ export function PianoRoll({ notes, range, getPosition }: PianoRollProps) {
     const colors = {
       lane: readColor(canvas, '--roll-lane'),
       octave: readColor(canvas, '--roll-octave'),
-      white: readColor(canvas, '--accent'),
-      black: readColor(canvas, '--roll-black-note'),
-      active: readColor(canvas, '--roll-active'),
       impact: readColor(canvas, '--accent'),
     };
+    // Un color por mano, igual que en la partitura: sol (derecha) y fa (izquierda).
+    const hands = {
+      treble: {
+        white: readColor(canvas, '--accent'),
+        black: readColor(canvas, '--roll-black-note'),
+        active: readColor(canvas, '--roll-active'),
+      },
+      bass: {
+        white: readColor(canvas, '--guide'),
+        black: readColor(canvas, '--roll-bass-black-note'),
+        active: readColor(canvas, '--roll-bass-active'),
+      },
+    };
+    const isTreble = trebleTest(notes);
 
     let frame = 0;
     const draw = () => {
@@ -84,7 +96,8 @@ export function PianoRoll({ notes, range, getPosition }: PianoRollProps) {
         const bottom = height - (note.start - position) * pxPerSecond;
         const top = height - (note.start + note.duration - position) * pxPerSecond;
         const sounding = note.start <= position;
-        context.fillStyle = sounding ? colors.active : rect.black ? colors.black : colors.white;
+        const hand = isTreble(note) ? hands.treble : hands.bass;
+        context.fillStyle = sounding ? hand.active : rect.black ? hand.black : hand.white;
         const x = (rect.left / 100) * width + 1;
         const w = Math.max(2, (rect.width / 100) * width - 2);
         context.beginPath();

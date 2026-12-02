@@ -30,7 +30,9 @@ export default function App() {
   const [editing, setEditing] = useState<Recording | null>(null);
   const session = useFlashcardSession();
   const freeNotes = useFreeModeNotes();
-  const player = useSongPlayer();
+  // Sonido del piano virtual en todas las pestañas; volumen global en la cabecera.
+  const piano = usePianoSound();
+  const player = useSongPlayer(piano.play);
 
   // Dispatcher MIDI estable: delega cada evento a flashcards (que sigue
   // recibiendo y evaluando igual) y al modo libre. No filtra por modo, así su
@@ -40,8 +42,6 @@ export default function App() {
   const handleFlashcardMidi = session.handleMidiEvent;
   const handleFreeMidi = freeNotes.handleMidiEvent;
   const handleSongMidi = player.handleMidiEvent;
-  // Sonido del piano virtual en todas las pestañas; volumen global en la cabecera.
-  const piano = usePianoSound();
   const learn = useLearn(piano.play, mode === 'learn');
   const handleLearnMidi = learn.handleMidiEvent;
   const handleMidi = useCallback(
