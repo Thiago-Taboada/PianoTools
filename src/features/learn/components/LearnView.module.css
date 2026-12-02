@@ -1,0 +1,342 @@
+.stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 1rem;
+  padding: 1rem;
+  background: var(--field);
+  border: 1px solid #000;
+  border-radius: 8px;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.7);
+}
+
+.muted {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+/* ---- Lista de lecciones ---- */
+
+.list {
+  display: grid;
+  gap: 1.75rem;
+}
+
+.group {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.groupHeader {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.groupTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.4rem 0.9rem;
+  padding: 0.9rem;
+  background: var(--panel);
+  border: 1px solid #000;
+  border-radius: 6px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.number {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--led-off);
+  color: var(--ink);
+  font-family: var(--font-readout);
+  font-size: 0.9rem;
+}
+
+.cardBody {
+  display: grid;
+  gap: 0.3rem;
+  align-content: start;
+}
+
+.cardTitle {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--ink);
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+}
+
+.badge {
+  padding: 0.1rem 0.5rem;
+  border: 1px solid rgba(70, 224, 138, 0.5);
+  border-radius: 999px;
+  color: var(--led-ok);
+  font-family: var(--font-readout);
+  font-size: 0.75rem;
+}
+
+.cardActions {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.3rem;
+}
+
+/* ---- Lección ---- */
+
+.lessonHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+}
+
+.lessonTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.back {
+  padding: 0.5rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.back:hover {
+  color: var(--ink);
+}
+
+.dots {
+  display: flex;
+  gap: 0.35rem;
+  margin: 0 0 0 auto;
+  padding: 0;
+  list-style: none;
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--led-off);
+}
+
+.dotDone {
+  background: var(--led-ok);
+}
+
+.dotNow {
+  background: var(--accent);
+  box-shadow: 0 0 8px rgba(255, 138, 31, 0.8);
+}
+
+.body {
+  display: grid;
+  gap: 0.8rem;
+  justify-items: start;
+  max-width: 48rem;
+}
+
+.stepTitle {
+  margin: 0;
+  font-size: 1.3rem;
+  color: var(--ink);
+}
+
+.text {
+  margin: 0;
+  max-width: 65ch;
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--ink);
+}
+
+.prompt {
+  margin: 0.2rem 0 0;
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+/* Pantalla LCD como en el resto de la app; el SVG se multiplica sobre ella. */
+.paper {
+  max-width: 100%;
+  overflow-x: auto;
+  background: linear-gradient(180deg, var(--lcd), var(--lcd-deep));
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+
+.paper svg {
+  display: block;
+  mix-blend-mode: multiply;
+}
+
+/* StaffNote reserva 340px de alto para Flashcards; aquí, solo lo que ocupa. */
+.paper > * {
+  min-height: 0;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.choice {
+  min-width: 7rem;
+  min-height: 2.8rem;
+  padding: 0 1rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: linear-gradient(180deg, #2a2b2e, #202124);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.choice:hover {
+  border-color: var(--accent);
+}
+
+.meter {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-family: var(--font-readout);
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.meterBar {
+  width: 12rem;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--led-off);
+  overflow: hidden;
+}
+
+.meterBar span {
+  display: block;
+  height: 100%;
+  background: var(--led-ok);
+}
+
+.feedback {
+  min-height: 1.5em;
+  margin: 0;
+  font-size: 1rem;
+  color: var(--muted);
+}
+
+.ok {
+  color: var(--led-ok);
+}
+
+.bad {
+  color: var(--led-bad);
+}
+
+.result {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.score {
+  margin: 0;
+  font-family: var(--font-readout);
+  font-size: 2.2rem;
+  color: var(--accent);
+}
+
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+/* ---- Botones ---- */
+
+.primary,
+.ghost {
+  min-height: 2.6rem;
+  padding: 0 1rem;
+  border-radius: 4px;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.primary {
+  border: 0;
+  background: var(--accent);
+  color: var(--accent-on);
+}
+
+.primary:hover:enabled {
+  background: #ff9d45;
+}
+
+.ghost {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+}
+
+.primary:disabled,
+.ghost:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.primary:focus-visible,
+.ghost:focus-visible,
+.choice:focus-visible,
+.back:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

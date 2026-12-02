@@ -8,6 +8,8 @@ import { FlashcardView } from '../features/flashcards/components/FlashcardView';
 import { useFlashcardSession } from '../features/flashcards/hooks/useFlashcardSession';
 import { EditorView } from '../features/editor/components/EditorView';
 import { FreeView } from '../features/free/components/FreeView';
+import { LearnView } from '../features/learn/components/LearnView';
+import { useLearn } from '../features/learn/hooks/useLearn';
 import type { Recording } from '../core/music/recording';
 import { useFreeModeNotes } from '../features/free/hooks/useFreeModeNotes';
 import { SongsView } from '../features/songs/components/SongsView';
@@ -19,10 +21,11 @@ import styles from './App.module.css';
 
 // 'songs': cargar una pieza y tocarla (hoy MIDI en piano roll; más adelante
 // también como partitura: misma pieza, dos vistas).
-type AppMode = 'flashcards' | 'free' | 'songs' | 'editor';
+type AppMode = 'learn' | 'flashcards' | 'free' | 'songs' | 'editor';
 
 export default function App() {
-  const [mode, setMode] = useState<AppMode>('flashcards');
+  // Se entra por «Aprender»: el camino para quien empieza.
+  const [mode, setMode] = useState<AppMode>('learn');
   // Lo que se edita en el Editor: la grabación del modo libre o un MIDI abierto allí.
   const [editing, setEditing] = useState<Recording | null>(null);
   const session = useFlashcardSession();
@@ -37,18 +40,21 @@ export default function App() {
   const handleFlashcardMidi = session.handleMidiEvent;
   const handleFreeMidi = freeNotes.handleMidiEvent;
   const handleSongMidi = player.handleMidiEvent;
+  // Sonido del piano virtual en todas las pestañas; volumen global en la cabecera.
+  const piano = usePianoSound();
+  const learn = useLearn(piano.play, mode === 'learn');
+  const handleLearnMidi = learn.handleMidiEvent;
   const handleMidi = useCallback(
     (event: NormalizedMidiNote | null) => {
       handleFlashcardMidi(event);
       handleFreeMidi(event);
       handleSongMidi(event);
+      handleLearnMidi(event);
     },
-    [handleFlashcardMidi, handleFreeMidi, handleSongMidi],
+    [handleFlashcardMidi, handleFreeMidi, handleSongMidi, handleLearnMidi],
   );
 
   const midi = useMidiInput(handleMidi);
-  // Sonido del piano virtual en todas las pestañas; volumen global en la cabecera.
-  const piano = usePianoSound();
 
   // Al salir del modo libre, limpiar las fichas y sus timers para no acumular
   // estado colgado al volver.
@@ -89,9 +95,11 @@ export default function App() {
     return exercise.expectedPitches;
   })();
 
-  const targetPitches = songActive ? player.targets : practiceTargets;
-  const fingerings =
-    practiceActive && practiceTargets
+  const learnActive = mode === 'learn';
+  const targetPitches = learnActive ? learn.targets : songActive ? player.targets : practiceTargets;
+  const fingerings = learnActive
+    ? learn.fingerings
+    : practiceActive && practiceTargets
       ? suggestFingerings(practiceTargets, session.exercise!.clef)
       : undefined;
 
@@ -103,6 +111,7 @@ export default function App() {
           <span>Lectura, MIDI y práctica local</span>
         </div>
         <nav className={styles.nav} aria-label="Modos">
+          <button type="button" aria-current={mode === 'learn' ? 'page' : undefined} onClick={() => setMode('learn')}>Aprender</button>
           <button type="button" aria-current={mode === 'flashcards' ? 'page' : undefined} onClick={() => setMode('flashcards')}>Flashcards</button>
           <button type="button" aria-current={mode === 'free' ? 'page' : undefined} onClick={() => setMode('free')}>Modo libre</button>
           <button type="button" aria-current={mode === 'songs' ? 'page' : undefined} onClick={() => setMode('songs')}>Tocar</button>
@@ -136,7 +145,9 @@ export default function App() {
         <MidiStatus status={midi.status} devices={midi.devices} selectedDeviceId={midi.selectedDeviceId} errorMessage={midi.errorMessage} onSelectDevice={midi.selectDevice} />
       </header>
       <main className={styles.main}>
-        {mode === 'flashcards' ? (
+        {mode === 'learn' ? (
+          <LearnView learn={learn} />
+        ) : mode === 'flashcards' ? (
           <FlashcardView session={session} />
         ) : mode === 'free' ? (
           <FreeView

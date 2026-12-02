@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createOutput } from '../core/audio/audioContext';
 import { MidiInputManager } from '../core/midi/MidiInputManager';
 
@@ -178,5 +178,18 @@ export function usePianoSound() {
     };
   }, []);
 
-  return { volume, setVolume, sound, setSound };
+  /** Hace sonar notas desde código (demostraciones), sin pasar por la entrada MIDI. */
+  const play = useCallback((pitches: number[], seconds: number) => {
+    if (volumeRef.current === 0) {
+      return;
+    }
+    outputRef.current ??= createOutput(volumeRef.current);
+    const output = outputRef.current;
+    const voices = pitches.map((pitch) =>
+      startVoice(output, PIANO_SOUNDS[soundRef.current], pitch, 90),
+    );
+    window.setTimeout(() => voices.forEach(releaseVoice), seconds * 1000);
+  }, []);
+
+  return { volume, setVolume, sound, setSound, play };
 }
