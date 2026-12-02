@@ -3,6 +3,9 @@
   /* La tira manda su alto; el LCD se queda con el resto (mínimo 16rem). */
   grid-template-rows: auto minmax(16rem, 1fr);
   gap: 1rem;
+  /* Base 0 + flex-grow de .main: la vista mide justo el hueco sobre el teclado
+     y el LCD nunca queda debajo de él; solo bajo 16rem de LCD hace scroll .main. */
+  height: 0;
 }
 
 /* Ajustes como tira horizontal de controles sobre la pantalla: lo esencial a
@@ -129,11 +132,14 @@
   box-shadow:
     inset 0 0 0 1px rgba(0, 0, 0, 0.35),
     inset 0 6px 18px rgba(0, 0, 0, 0.18);
-  /* Reserva arriba para contador/zoom y abajo para la línea de estado, que
-     quedan fijos en el marco mientras el pentagrama hace scroll si no cabe. */
-  padding: 3rem 1rem 2.75rem;
+  /* Arriba, reserva para contador/zoom (fijos en el marco); debajo van en
+     columna el nombre del acorde, el pentagrama (llena el resto y hace scroll
+     solo si el zoom lo agranda) y la línea de resultado. */
+  padding: 3rem 1rem 1rem;
   min-height: 0;
   display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
 }
 
 .viewport {
@@ -147,6 +153,10 @@
    se puede desplazar (align-items:center cortaría la parte superior). */
 .viewport > * {
   margin: auto;
+}
+
+.viewport > .hint {
+  max-width: 60ch;
 }
 
 .zoomControls {
@@ -279,30 +289,71 @@
 }
 
 .readout {
-  /* Línea de estado impresa en el LCD, abajo a la izquierda, en tinta oscura. */
-  position: absolute;
-  left: 1rem;
-  right: 1rem;
-  bottom: 0.75rem;
+  /* Resultado impreso en el LCD justo bajo el pentagrama, centrado y grande:
+     es lo que se mira entre nota y nota. Alto fijo para que no salte. */
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  justify-content: center;
+  gap: 0.6rem;
   margin: 0;
-  min-height: 1.4rem;
+  min-height: 2rem;
   color: var(--lcd-ink);
   font-family: var(--font-readout);
-  font-size: 0.85rem;
+  font-size: 1.15rem;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: center;
 }
 
 /* Piloto del estado: apagado mientras espera, verde/rojo al responder. */
 .pilot {
   flex: none;
-  width: 0.6rem;
-  height: 0.6rem;
+  width: 0.8rem;
+  height: 0.8rem;
   border-radius: 999px;
   border: 1px solid #000;
+}
+
+/* Destello de retroiluminación al responder (verde/rojo) que se apaga solo. */
+.flash {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  animation: flash 650ms ease-out forwards;
+}
+
+.flash.ok {
+  --flash: var(--led-ok);
+  background: none;
+}
+
+.flash.bad {
+  --flash: var(--led-bad);
+  background: none;
+}
+
+/* Se mantiene encendido un instante (para verlo de reojo) y luego se apaga. */
+@keyframes flash {
+  0%,
+  30% {
+    box-shadow:
+      inset 0 0 0 3px var(--flash),
+      inset 0 0 64px color-mix(in srgb, var(--flash) 55%, transparent);
+  }
+  100% {
+    box-shadow:
+      inset 0 0 0 3px transparent,
+      inset 0 0 48px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash {
+    display: none;
+  }
 }
 
 .neutral {
@@ -370,15 +421,10 @@
 }
 
 .hint {
+  text-align: center;
   color: var(--lcd-muted);
   font-size: 1rem;
   line-height: 1.45;
-}
-
-.staffWrap {
-  display: grid;
-  gap: 0.5rem;
-  justify-items: center;
 }
 
 .chordLabel {
@@ -389,6 +435,7 @@
   color: var(--lcd-ink);
   text-align: center;
   margin: 0;
+  flex: none;
 }
 
 .qualityList {

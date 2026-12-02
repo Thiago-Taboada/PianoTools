@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, type CSSProperties } from 'react';
 import {
   Accidental,
   Formatter,
@@ -11,10 +11,18 @@ import { midiToVexKey } from '../../../core/music/pitch';
 import type { Clef } from '../../../core/music/types';
 import styles from './StaffNote.module.css';
 
-// Dimensiones base en unidades VexFlow. El zoom escala el render real
-// (renderer.resize + context.scale) para conservar nitidez.
+// Dimensiones base en unidades VexFlow. El SVG se recorta (viewBox) a la franja
+// del pentagrama y CSS lo escala para llenar su caja; el zoom multiplica ese
+// tamaño. Es vectorial, así que escalar por CSS no pierde nitidez.
 const BASE_WIDTH = 620;
 const BASE_HEIGHT = 340;
+// Franja visible: el pentagrama ± ~5 líneas adicionales, que cubre todo el
+// rango de los ejercicios (Do2–Do6) con plicas y cursor. Fija, para que el
+// tamaño de la notación no salte entre ejercicios.
+const CROP_X = 10;
+const CROP_WIDTH = 580;
+const CROP_ABOVE = 55;
+const CROP_HEIGHT = 160;
 const STAVE_X = 20;
 const STAVE_Y = 70;
 const STAVE_WIDTH = 560;
@@ -39,6 +47,7 @@ const CARET_HEIGHT = 9;
 interface StaffNoteProps {
   pitches: number[];
   clef: Clef;
+  /** Multiplicador sobre el tamaño que llena la caja (1 = ajustado). */
   zoom: number;
   /** `'sequence'` dibuja N notas en horizontal; `'simultaneous'` las apila. */
   playback: 'sequence' | 'simultaneous';
@@ -69,10 +78,8 @@ export function StaffNote({
     const isSequence = playback === 'sequence' && pitches.length > 1;
 
     const renderer = new Renderer(host, Renderer.Backends.SVG);
-    renderer.resize(BASE_WIDTH * zoom, BASE_HEIGHT * zoom);
+    renderer.resize(BASE_WIDTH, BASE_HEIGHT);
     const context = renderer.getContext();
-    // Escalar el contexto para que todo el dibujo use unidades base.
-    context.scale(zoom, zoom);
     context.setFillStyle(COLOR_DEFAULT);
     context.setStrokeStyle(COLOR_DEFAULT);
 
@@ -155,10 +162,29 @@ export function StaffNote({
         .closePath()
         .fill();
     }
-  }, [pitches, clef, zoom, playback, currentIndex, elementId]);
+
+    // Recorte a la franja del pentagrama; el tamaño lo pone CSS (resize dejó
+    // anchos/altos en línea que lo impedirían).
+    const svg = host.querySelector('svg');
+    if (svg) {
+      svg.setAttribute(
+        'viewBox',
+        `${CROP_X} ${stave.getYForLine(0) - CROP_ABOVE} ${CROP_WIDTH} ${CROP_HEIGHT}`,
+      );
+      // Proporción intrínseca = la del recorte (si el alto del contenedor no
+      // está definido, el navegador la usa para calcularlo).
+      svg.setAttribute('width', String(CROP_WIDTH));
+      svg.setAttribute('height', String(CROP_HEIGHT));
+      svg.removeAttribute('style');
+    }
+    host.removeAttribute('style');
+  }, [pitches, clef, playback, currentIndex, elementId]);
 
   return (
-    <div className={styles.wrap}>
+    <div
+      className={styles.wrap}
+      style={{ '--staff-zoom': zoom } as CSSProperties}
+    >
       <div ref={hostRef} id={elementId} className={styles.staff} />
     </div>
   );

@@ -108,7 +108,6 @@ export default function App() {
       <header className={styles.top}>
         <div className={styles.brand}>
           <strong>Piano Trainer</strong>
-          <span>Lectura, MIDI y práctica local</span>
         </div>
         <nav className={styles.nav} aria-label="Modos">
           <button type="button" aria-current={mode === 'learn' ? 'page' : undefined} onClick={() => setMode('learn')}>Aprender</button>
@@ -142,7 +141,7 @@ export default function App() {
             onChange={(event) => piano.setVolume(Number(event.target.value) / 100)}
           />
         </label>
-        <MidiStatus status={midi.status} devices={midi.devices} selectedDeviceId={midi.selectedDeviceId} errorMessage={midi.errorMessage} onSelectDevice={midi.selectDevice} />
+        <MidiStatus status={midi.status} devices={midi.devices} selectedDeviceId={midi.selectedDeviceId} errorMessage={midi.errorMessage} onSelectDevice={midi.selectDevice} onRetry={midi.retry} />
       </header>
       <main className={styles.main}>
         {mode === 'learn' ? (

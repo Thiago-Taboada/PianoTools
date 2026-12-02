@@ -57,7 +57,7 @@ export class MidiInputManager {
     if (!navigator.requestMIDIAccess) {
       this.status = 'unsupported';
       this.errorMessage =
-        'Este navegador no admite Web MIDI. Usa Chrome o Edge en localhost.';
+        'Este navegador no admite MIDI. Usa Chrome o Edge; mientras, toca con las teclas A–K.';
       this.emit(null);
       return;
     }
@@ -79,8 +79,8 @@ export class MidiInputManager {
       this.status = 'error';
       const raw = error instanceof Error ? error.message : '';
       this.errorMessage = /not granted/i.test(raw)
-        ? 'No se concedió el permiso MIDI. Recarga la página en Chrome o Edge y acéptalo.'
-        : raw || 'No se pudo obtener acceso MIDI.';
+        ? 'Falta el permiso MIDI: pulsa Reintentar y acéptalo (o actívalo en el candado de la barra de direcciones). Mientras, toca con las teclas A–K.'
+        : 'No se pudo abrir el MIDI. Mientras, toca con las teclas A–K.';
       this.emit(null);
     }
   }
@@ -128,7 +128,7 @@ export class MidiInputManager {
 
     if (devices.length === 0) {
       this.status = 'disconnected';
-      this.errorMessage = 'No se detectó ningún teclado MIDI.';
+      this.errorMessage = 'No hay ningún teclado MIDI conectado. Conéctalo o toca con las teclas A–K.';
     } else {
       this.status = 'connected';
       this.errorMessage = null;

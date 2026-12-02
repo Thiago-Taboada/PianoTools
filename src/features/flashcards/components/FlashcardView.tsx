@@ -70,7 +70,7 @@ function describeStatus({
 
 function formatPitches(pitches: number[], separator = ' · '): string {
   return pitches
-    .map((pitch) => `${midiToNoteName(pitch)} / ${midiToSolfege(pitch)}`)
+    .map((pitch) => `${midiToSolfege(pitch)} (${midiToNoteName(pitch)})`)
     .join(separator);
 }
 
@@ -125,6 +125,17 @@ export function FlashcardView({ session }: FlashcardViewProps) {
   const [moreOpen, setMoreOpen] = useState(false);
   const morePanelId = useId();
   const exerciseNumber = results.length + (phase === 'feedback' ? 0 : 1);
+
+  // Cada respuesta nueva (acierto/fallo de tarjeta o fallo al reintentar) es un
+  // objeto nuevo: cambia la key del destello y la animación vuelve a empezar.
+  const answer = session.lastResult ?? session.missedPitches;
+  const [flash, setFlash] = useState<{ answer: unknown; count: number }>({
+    answer: null,
+    count: 0,
+  });
+  if (answer !== flash.answer) {
+    setFlash({ answer, count: answer ? flash.count + 1 : flash.count });
+  }
 
   // Atajos para no soltar el teclado: Enter/Espacio empiezan, Escape cancela.
   useEffect(() => {
@@ -365,20 +376,18 @@ export function FlashcardView({ session }: FlashcardViewProps) {
                 +
               </button>
             </div>
+            {exercise?.label ? (
+              <p className={styles.chordLabel}>{exercise.label}</p>
+            ) : null}
             <div className={styles.viewport}>
               {exercise ? (
-                <div className={styles.staffWrap}>
-                  {exercise.label ? (
-                    <p className={styles.chordLabel}>{exercise.label}</p>
-                  ) : null}
-                  <StaffNote
-                    pitches={exercise.expectedPitches}
-                    clef={exercise.clef}
-                    zoom={zoom}
-                    playback={exercise.playback}
-                    currentIndex={seqIndex}
-                  />
-                </div>
+                <StaffNote
+                  pitches={exercise.expectedPitches}
+                  clef={exercise.clef}
+                  zoom={zoom}
+                  playback={exercise.playback}
+                  currentIndex={seqIndex}
+                />
               ) : (
                 <p className={styles.hint}>
                   Pulsa Empezar (o Enter) para ver una o varias notas en el pentagrama.
@@ -394,6 +403,14 @@ export function FlashcardView({ session }: FlashcardViewProps) {
                 </>
               ) : null}
             </p>
+            {/* Destello de la pantalla al responder: el resultado se nota de reojo. */}
+            {flash.count > 0 && status && status.tone !== 'neutral' ? (
+              <span
+                key={flash.count}
+                className={`${styles.flash} ${styles[status.tone]}`}
+                aria-hidden="true"
+              />
+            ) : null}
           </div>
         )}
       </section>

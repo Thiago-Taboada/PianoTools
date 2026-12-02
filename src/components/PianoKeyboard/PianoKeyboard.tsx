@@ -48,7 +48,7 @@ export function PianoKeyboard({
             style={{ left: center(rect) }}
             aria-hidden="true"
           >
-            C4
+            Do4
           </span>
         ) : null,
       )}

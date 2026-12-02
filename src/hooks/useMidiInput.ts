@@ -89,5 +89,10 @@ export function useMidiInput(
     MidiInputManager.getInstance().selectDevice(deviceId);
   };
 
-  return { ...state, selectDevice };
+  // Vuelve a pedir el acceso (p. ej. tras cerrar el aviso de permiso sin aceptar).
+  const retry = () => {
+    void MidiInputManager.getInstance().requestAccess();
+  };
+
+  return { ...state, selectDevice, retry };
 }

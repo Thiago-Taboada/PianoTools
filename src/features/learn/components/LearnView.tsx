@@ -1,7 +1,9 @@
+import { useEffect, useState } from 'react';
 import { StaffNote } from '../../flashcards/components/StaffNote';
 import type { useLearn } from '../hooks/useLearn';
 import { LEARN_GROUPS } from '../lessons';
 import { noteLabel } from '../services/practice';
+import { isLessonDone, nextLesson } from '../services/progress';
 import type { ExplainStep, Lesson, PracticeStep } from '../types';
 import styles from './LearnView.module.css';
 
@@ -10,8 +12,6 @@ type Learn = ReturnType<typeof useLearn>;
 interface LearnViewProps {
   learn: Learn;
 }
-
-const STAFF_ZOOM = 0.6;
 
 /** La lección que sigue a `lesson` dentro de su grupo, si hay. */
 function nextLessonOf(lesson: Lesson): Lesson | null {
@@ -24,9 +24,54 @@ function nextLessonOf(lesson: Lesson): Lesson | null {
   return null;
 }
 
+// Con el foco en un control, Enter es suyo; el atajo solo actúa fuera de ellos.
+const INTERACTIVE_SELECTOR =
+  'button, input, select, textarea, summary, a, [role="listbox"], [role="option"]';
+
 function LessonList({ learn }: LearnViewProps) {
+  const { open, progress } = learn;
+  const next = nextLesson(LEARN_GROUPS, progress);
+  const started = Object.keys(progress).length > 0;
+
+  // Enter abre la siguiente lección sin soltar el teclado.
+  useEffect(() => {
+    if (!next) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Enter' || event.defaultPrevented || event.repeat) {
+        return;
+      }
+      if ((event.target as Element | null)?.closest(INTERACTIVE_SELECTOR)) {
+        return;
+      }
+      event.preventDefault();
+      open(next, next.testOnly ? 'test' : 'guided');
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [next, open]);
+
   return (
     <div className={styles.list}>
+      {next ? (
+        <section className={styles.next} aria-label="Siguiente lección">
+          <span className={`${styles.led} ${styles.ledNext}`} aria-hidden="true" />
+          <div className={styles.nextBody}>
+            <h2 className={styles.nextTitle}>{next.title}</h2>
+            <p className={styles.muted}>{next.summary}</p>
+          </div>
+          <button
+            type="button"
+            className={styles.primary}
+            aria-keyshortcuts="Enter"
+            onClick={() => open(next, next.testOnly ? 'test' : 'guided')}
+          >
+            {started ? 'Continuar' : 'Empezar'}
+            <kbd className={styles.kbd}>Enter</kbd>
+          </button>
+        </section>
+      ) : null}
       {LEARN_GROUPS.map((group) => (
         <section key={group.id} className={styles.group} aria-labelledby={`group-${group.id}`}>
           <header className={styles.groupHeader}>
@@ -35,30 +80,38 @@ function LessonList({ learn }: LearnViewProps) {
             </h2>
             <p className={styles.muted}>{group.summary}</p>
           </header>
-          <ol className={styles.cards}>
+          <ol className={styles.rows}>
             {group.lessons.map((lesson, index) => {
               const progress = learn.progress[lesson.id];
+              const done = isLessonDone(lesson, progress);
+              const isNext = lesson === next;
               return (
-                <li key={lesson.id} className={styles.card}>
+                <li key={lesson.id} className={`${styles.row} ${isNext ? styles.rowNext : ''}`}>
+                  <span
+                    className={`${styles.led} ${done ? styles.ledDone : isNext ? styles.ledNext : ''}`}
+                    aria-hidden="true"
+                  />
                   <span className={styles.number} aria-hidden="true">
                     {index + 1}
                   </span>
-                  <div className={styles.cardBody}>
-                    <h3 className={styles.cardTitle}>{lesson.title}</h3>
+                  <div className={styles.rowBody}>
+                    <h3 className={styles.rowTitle}>
+                      {lesson.title}
+                      <span className={styles.srOnly}>
+                        {done ? ' (hecha)' : isNext ? ' (siguiente)' : ''}
+                      </span>
+                    </h3>
                     <p className={styles.muted}>{lesson.summary}</p>
-                    <p className={styles.badges}>
-                      {progress?.guided ? <span className={styles.badge}>✓ Guiado</span> : null}
-                      {progress?.best !== undefined ? (
-                        <span className={styles.badge}>Mejor: {progress.best} %</span>
-                      ) : null}
-                    </p>
                   </div>
-                  <div className={styles.cardActions}>
+                  {progress?.best !== undefined ? (
+                    <span className={styles.best}>Mejor {progress.best} %</span>
+                  ) : null}
+                  <div className={styles.rowActions}>
                     {lesson.testOnly ? (
                       <button
                         type="button"
-                        className={styles.primary}
-                        onClick={() => learn.open(lesson, 'test')}
+                        className={styles.ghost}
+                        onClick={() => open(lesson, 'test')}
                       >
                         Empezar reto
                       </button>
@@ -66,15 +119,15 @@ function LessonList({ learn }: LearnViewProps) {
                       <>
                         <button
                           type="button"
-                          className={styles.primary}
-                          onClick={() => learn.open(lesson, 'guided')}
+                          className={styles.ghost}
+                          onClick={() => open(lesson, 'guided')}
                         >
                           Guiado
                         </button>
                         <button
                           type="button"
                           className={styles.ghost}
-                          onClick={() => learn.open(lesson, 'test')}
+                          onClick={() => open(lesson, 'test')}
                         >
                           Ponme a prueba
                         </button>
@@ -105,7 +158,7 @@ function Explain({ step, learn }: { step: ExplainStep; learn: Learn }) {
           <StaffNote
             pitches={step.staff.pitches}
             clef={step.staff.clef}
-            zoom={STAFF_ZOOM}
+            zoom={1}
             playback={step.staff.pitches.length > 1 ? 'sequence' : 'simultaneous'}
             // -1 = ninguna marcada; al escuchar, se marca la que suena.
             currentIndex={
@@ -136,26 +189,71 @@ function Practice({ step, learn }: { step: PracticeStep; learn: Learn }) {
       ? '¿Cómo se llama esta nota?'
       : step.showStaff
         ? step.task === 'chord'
-          ? `Toca este acorde: ${question?.label ?? ''}`
+          ? 'Toca este acorde'
           : 'Toca esta nota'
-        : `Toca ${question?.label ?? ''}`;
+        : 'Toca';
+  // Cada respuesta es un objeto nuevo: cambia la key y el destello se repite.
+  const [flash, setFlash] = useState<{ answer: unknown; count: number }>({
+    answer: null,
+    count: 0,
+  });
+  if (feedback !== flash.answer) {
+    setFlash({ answer: feedback, count: feedback ? flash.count + 1 : flash.count });
+  }
+  const hint =
+    step.task === 'name'
+      ? ''
+      : learn.mode === 'guided'
+        ? 'Sigue las teclas marcadas abajo (MIDI o A–K).'
+        : 'Usa tu teclado MIDI o las teclas A–K.';
 
   return (
     <>
       <h2 className={styles.stepTitle}>{step.title}</h2>
       <p className={styles.text}>{step.instructions}</p>
-      <p className={styles.prompt}>{passed ? '¡Superado! Pulsa «Siguiente».' : prompt}</p>
-      {question && step.showStaff && !passed ? (
-        <div className={styles.paper}>
-          <StaffNote
-            pitches={question.pitches}
-            clef={step.clef ?? 'treble'}
-            zoom={STAFF_ZOOM}
-            playback={step.task === 'arpeggio' ? 'sequence' : 'simultaneous'}
-            currentIndex={learn.arpIndex}
-          />
+      {/* La pregunta, la nota y el resultado viven juntos en la pantalla: la
+          vista no tiene que ir de un sitio a otro entre nota y nota. */}
+      <div className={styles.paper}>
+        <p className={styles.lcdPrompt}>{passed ? 'Superado' : prompt}</p>
+        {step.task === 'chord' && step.showStaff && question && !passed ? (
+          <p className={styles.lcdLabel}>{question.label}</p>
+        ) : null}
+        <div className={styles.viewport}>
+          {passed ? (
+            <p className={styles.lcdBig}>¡Superado! Pulsa Enter o «Siguiente».</p>
+          ) : question && step.showStaff ? (
+            <StaffNote
+              pitches={question.pitches}
+              clef={step.clef ?? 'treble'}
+              zoom={1}
+              playback={step.task === 'arpeggio' ? 'sequence' : 'simultaneous'}
+              currentIndex={learn.arpIndex}
+            />
+          ) : question ? (
+            <p className={styles.lcdBig}>{question.label}</p>
+          ) : null}
         </div>
-      ) : null}
+        <p
+          className={`${styles.readout} ${feedback ? '' : styles.readoutHint}`}
+          role="status"
+          aria-live="polite"
+        >
+          {feedback ? (
+            <span
+              className={`${styles.pilot} ${feedback.ok ? styles.ok : styles.bad}`}
+              aria-hidden="true"
+            />
+          ) : null}
+          {feedback?.text ?? hint}
+        </p>
+        {flash.count > 0 && feedback ? (
+          <span
+            key={flash.count}
+            className={`${styles.flash} ${feedback.ok ? styles.flashOk : styles.flashBad}`}
+            aria-hidden="true"
+          />
+        ) : null}
+      </div>
       {step.task === 'name' && !passed ? (
         <div className={styles.choices} role="group" aria-label="Nombre de la nota">
           {learn.choices.map((pc) => (
@@ -178,18 +276,6 @@ function Practice({ step, learn }: { step: PracticeStep; learn: Learn }) {
           {Math.min(correct, step.goal)} / {step.goal} aciertos
         </span>
       </div>
-      <p
-        className={`${styles.feedback} ${feedback ? (feedback.ok ? styles.ok : styles.bad) : ''}`}
-        role="status"
-        aria-live="polite"
-      >
-        {feedback?.text ??
-          (step.task === 'name'
-            ? ''
-            : learn.mode === 'guided'
-              ? 'Sigue las teclas marcadas abajo (MIDI o A–K).'
-              : 'Usa tu teclado MIDI o las teclas A–K.')}
-      </p>
     </>
   );
 }
@@ -231,13 +317,21 @@ function Result({ learn }: LearnViewProps) {
           <button
             type="button"
             className={styles.primary}
+            aria-keyshortcuts="Enter"
             onClick={() => learn.open(next, next.testOnly ? 'test' : 'guided')}
           >
             Siguiente: {next.title}
+            <kbd className={styles.kbd}>Enter</kbd>
           </button>
         ) : (
-          <button type="button" className={styles.primary} onClick={learn.close}>
+          <button
+            type="button"
+            className={styles.primary}
+            aria-keyshortcuts="Enter"
+            onClick={learn.close}
+          >
             Volver a las lecciones
+            <kbd className={styles.kbd}>Enter</kbd>
           </button>
         )}
       </div>
@@ -251,6 +345,37 @@ function Result({ learn }: LearnViewProps) {
  */
 export function LearnView({ learn }: LearnViewProps) {
   const { lesson, step, steps, stepIndex, finished, passed } = learn;
+  const canAdvance = !(step?.kind === 'practice' && !passed);
+
+  // Enter = la acción principal de la lección (Siguiente / Terminar, o en el
+  // resultado la lección siguiente), para no soltar el teclado tras «¡Superado!».
+  const { goTo, open, close } = learn;
+  useEffect(() => {
+    if (!lesson || (!finished && !canAdvance)) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Enter' || event.defaultPrevented || event.repeat) {
+        return;
+      }
+      if ((event.target as Element | null)?.closest(INTERACTIVE_SELECTOR)) {
+        return;
+      }
+      event.preventDefault();
+      if (!finished) {
+        goTo(stepIndex + 1);
+        return;
+      }
+      const next = nextLessonOf(lesson);
+      if (next) {
+        open(next, next.testOnly ? 'test' : 'guided');
+      } else {
+        close();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lesson, finished, canAdvance, stepIndex, goTo, open, close]);
 
   if (!lesson) {
     return (
@@ -261,7 +386,7 @@ export function LearnView({ learn }: LearnViewProps) {
   }
 
   return (
-    <section className={styles.stage}>
+    <section className={`${styles.stage} ${styles.lesson}`}>
       <header className={styles.lessonHeader}>
         <button type="button" className={styles.back} onClick={learn.close}>
           ← Lecciones
@@ -270,7 +395,7 @@ export function LearnView({ learn }: LearnViewProps) {
           <h1 className={styles.lessonTitle}>{lesson.title}</h1>
           <p className={styles.muted}>
             {learn.mode === 'guided' ? 'Guiado' : 'Ponme a prueba'}
-            {finished ? '' : ` · Paso ${stepIndex + 1} de ${steps.length}`}
+            {finished || steps.length === 1 ? '' : ` · Paso ${stepIndex + 1} de ${steps.length}`}
           </p>
         </div>
         <ol className={styles.dots} aria-hidden="true">
@@ -306,10 +431,12 @@ export function LearnView({ learn }: LearnViewProps) {
           <button
             type="button"
             className={styles.primary}
-            disabled={step?.kind === 'practice' && !passed}
+            disabled={!canAdvance}
+            aria-keyshortcuts="Enter"
             onClick={() => learn.goTo(stepIndex + 1)}
           >
             {stepIndex === steps.length - 1 ? 'Terminar' : 'Siguiente'}
+            <kbd className={styles.kbd}>Enter</kbd>
           </button>
         </footer>
       )}

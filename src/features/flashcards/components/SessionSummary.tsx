@@ -4,7 +4,7 @@ import styles from './SessionSummary.module.css';
 
 // Mismo formato de nota que la línea de estado del LCD.
 const formatPitch = (pitch: number) =>
-  `${midiToNoteName(pitch)} / ${midiToSolfege(pitch)}`;
+  `${midiToSolfege(pitch)} (${midiToNoteName(pitch)})`;
 
 interface SessionSummaryProps {
   summary: SessionSummaryData;

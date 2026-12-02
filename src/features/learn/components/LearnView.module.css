@@ -10,11 +10,22 @@
   box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.7);
 }
 
+/* Lección abierta: base 0 + flex-grow de .main = mide justo el hueco sobre el
+   teclado. Cabecera y navegación fijas; el paso del medio se reparte el resto
+   (la pantalla LCD crece) y hace scroll solo si no cabe. */
+.lesson {
+  height: 0;
+  min-height: 26rem;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  align-content: stretch;
+}
+
 .muted {
   margin: 0;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: 0.85rem;
   line-height: 1.5;
+  text-wrap: pretty;
 }
 
 /* ---- Lista de lecciones ---- */
@@ -22,6 +33,33 @@
 .list {
   display: grid;
   gap: 1.75rem;
+}
+
+/* Siguiente lección: la única acción principal de la lista. */
+.next {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.4rem 1rem;
+  padding: 1rem 1.1rem;
+  background: var(--panel);
+  border: 1px solid #000;
+  border-radius: 6px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.nextBody {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.nextTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--ink);
+  text-wrap: balance;
 }
 
 .group {
@@ -44,72 +82,126 @@
   color: var(--ink);
 }
 
-.cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
-  gap: 0.75rem;
+/* El camino es una secuencia: filas en una tira, no tarjetas sueltas. */
+.rows {
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.card {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 0.4rem 0.9rem;
-  padding: 0.9rem;
   background: var(--panel);
   border: 1px solid #000;
   border-radius: 6px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
-.number {
+.row {
   display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  padding: 0.7rem 1rem;
+}
+
+.row + .row {
+  border-top: 1px solid var(--line);
+}
+
+.rowNext {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+/* LED de estado: apagado (pendiente), verde (hecha), naranja (siguiente). */
+.led {
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
   background: var(--led-off);
-  color: var(--ink);
+}
+
+.ledDone {
+  background: var(--led-ok);
+}
+
+.ledNext {
+  background: var(--accent);
+  box-shadow: 0 0 8px rgba(255, 138, 31, 0.8);
+}
+
+.number {
+  min-width: 1.2rem;
+  color: var(--muted);
   font-family: var(--font-readout);
-  font-size: 0.9rem;
+  font-size: 0.85rem;
+  text-align: right;
 }
 
-.cardBody {
+.rowBody {
   display: grid;
-  gap: 0.3rem;
-  align-content: start;
+  gap: 0.15rem;
+  min-width: 0;
 }
 
-.cardTitle {
+.rowTitle {
   margin: 0;
   font-size: 1rem;
+  font-weight: 600;
   color: var(--ink);
 }
 
-.badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin: 0;
-}
-
-.badge {
-  padding: 0.1rem 0.5rem;
-  border: 1px solid rgba(70, 224, 138, 0.5);
-  border-radius: 999px;
-  color: var(--led-ok);
+.best {
+  color: var(--muted);
   font-family: var(--font-readout);
-  font-size: 0.75rem;
+  font-size: 0.78rem;
+  white-space: nowrap;
 }
 
-.cardActions {
-  grid-column: 2;
+.rowActions {
+  grid-column: 5;
   display: flex;
-  flex-wrap: wrap;
   gap: 0.5rem;
-  margin-top: 0.3rem;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+/* Tecla serigrafiada del atajo, como en Flashcards. */
+.kbd {
+  margin-left: 0.6rem;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  padding: 0.05rem 0.3rem;
+  font-family: var(--font-readout);
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  opacity: 0.7;
+}
+
+/* Estrecho: las acciones bajan debajo del texto. */
+@media (max-width: 720px) {
+  .row {
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
+
+  .best,
+  .rowActions {
+    grid-column: 3;
+  }
+
+  .next {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .next > .primary {
+    grid-column: 2;
+    justify-self: start;
+  }
 }
 
 /* ---- Lección ---- */
@@ -124,9 +216,9 @@
 .lessonTitle {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.1rem;
+  font-size: 1rem;
   font-weight: 600;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
@@ -170,16 +262,20 @@
 }
 
 .body {
-  display: grid;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 0.8rem;
-  justify-items: start;
-  max-width: 48rem;
+  min-height: 0;
+  overflow: auto;
 }
 
 .stepTitle {
   margin: 0;
-  font-size: 1.3rem;
+  font-size: 1.35rem;
+  font-weight: 700;
   color: var(--ink);
+  text-wrap: balance;
 }
 
 .text {
@@ -188,33 +284,154 @@
   font-size: 1rem;
   line-height: 1.6;
   color: var(--ink);
+  text-wrap: pretty;
 }
 
-.prompt {
-  margin: 0.2rem 0 0;
-  font-family: var(--font-display);
-  font-size: 1.6rem;
-  font-weight: 600;
-  color: var(--accent);
-}
-
-/* Pantalla LCD como en el resto de la app; el SVG se multiplica sobre ella. */
+/* Pantalla LCD como en el resto de la app; el SVG se multiplica sobre ella.
+   Ocupa todo el ancho y el alto que deja el paso (mínimo 8rem); el
+   pentagrama se escala para llenarla. */
 .paper {
-  max-width: 100%;
-  overflow-x: auto;
+  position: relative;
+  align-self: stretch;
+  /* min-height explícito: sin él, el mínimo automático sería el alto natural
+     del pentagrama y la pantalla desbordaría el paso. */
+  flex: 1 1 8rem;
+  min-height: 8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
   background: linear-gradient(180deg, var(--lcd), var(--lcd-deep));
   border-radius: 3px;
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.35),
+    inset 0 6px 18px rgba(0, 0, 0, 0.18);
 }
 
 .paper svg {
-  display: block;
   mix-blend-mode: multiply;
 }
 
-/* StaffNote reserva 340px de alto para Flashcards; aquí, solo lo que ocupa. */
-.paper > * {
+.viewport {
+  flex: 1;
   min-height: 0;
+  display: flex;
+  overflow: auto;
+}
+
+.viewport > * {
+  margin: auto;
+}
+
+/* Lo que se pide, impreso en la pantalla arriba a la izquierda. */
+.lcdPrompt {
+  margin: 0;
+  color: var(--lcd-ink);
+  font-family: var(--font-readout);
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Nombre del acorde sobre el pentagrama, como en Flashcards. */
+.lcdLabel {
+  margin: 0;
+  text-align: center;
+  color: var(--lcd-ink);
+  font-family: var(--font-readout);
+  font-size: 1.6rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+/* Nota pedida sin pentagrama ("Toca Re (D)") o el aviso de superado. */
+.lcdBig {
+  color: var(--lcd-ink);
+  font-family: var(--font-readout);
+  font-size: 1.6rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
+/* Resultado bajo el pentagrama, centrado y grande; alto fijo para no saltar. */
+.readout {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 2rem;
+  margin: 0;
+  color: var(--lcd-ink);
+  font-family: var(--font-readout);
+  font-size: 1.15rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+/* Sin respuesta aún: la pista va más pequeña y tenue que un resultado. */
+.readoutHint {
+  font-size: 0.85rem;
+  color: var(--lcd-muted);
+}
+
+.pilot {
+  flex: none;
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 999px;
+  border: 1px solid #000;
+}
+
+.pilot.ok {
+  background: var(--led-ok);
+  box-shadow: 0 0 6px var(--led-ok);
+}
+
+.pilot.bad {
+  background: var(--led-bad);
+  box-shadow: 0 0 6px var(--led-bad);
+}
+
+/* Destello de retroiluminación al responder (mismo gesto que Flashcards). */
+.flash {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  animation: flash 650ms ease-out forwards;
+}
+
+.flashOk {
+  --flash: var(--led-ok);
+}
+
+.flashBad {
+  --flash: var(--led-bad);
+}
+
+@keyframes flash {
+  0%,
+  30% {
+    box-shadow:
+      inset 0 0 0 3px var(--flash),
+      inset 0 0 64px color-mix(in srgb, var(--flash) 55%, transparent);
+  }
+  100% {
+    box-shadow:
+      inset 0 0 0 3px transparent,
+      inset 0 0 64px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash {
+    display: none;
+  }
 }
 
 .choices {
@@ -263,21 +480,6 @@
   background: var(--led-ok);
 }
 
-.feedback {
-  min-height: 1.5em;
-  margin: 0;
-  font-size: 1rem;
-  color: var(--muted);
-}
-
-.ok {
-  color: var(--led-ok);
-}
-
-.bad {
-  color: var(--led-bad);
-}
-
 .result {
   display: grid;
   gap: 0.8rem;
@@ -286,7 +488,7 @@
 .score {
   margin: 0;
   font-family: var(--font-readout);
-  font-size: 2.2rem;
+  font-size: 1.6rem;
   color: var(--accent);
 }
 
@@ -327,7 +529,14 @@
   color: var(--ink);
 }
 
-.primary:disabled,
+.primary:disabled {
+  cursor: not-allowed;
+  /* LED apagado: el botón principal sigue en su sitio, pero sin naranja. */
+  background: var(--led-off);
+  color: var(--muted);
+  box-shadow: none;
+}
+
 .ghost:disabled {
   cursor: not-allowed;
   opacity: 0.45;

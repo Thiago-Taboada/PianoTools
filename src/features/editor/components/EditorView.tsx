@@ -49,7 +49,12 @@ export function EditorView({ recording, onOpen }: EditorViewProps) {
           ) : null}
         </div>
         <div className={styles.actions}>
-          <button type="button" className={styles.ghost} onClick={() => inputRef.current?.click()}>
+          {/* Sin grabación es la única acción: principal, como en Tocar. */}
+          <button
+            type="button"
+            className={recording ? styles.ghost : styles.primary}
+            onClick={() => inputRef.current?.click()}
+          >
             Abrir archivo
           </button>
           <input

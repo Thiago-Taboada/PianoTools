@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react';
-import { midiToNoteName } from '../../../core/music/pitch';
+import { midiToSolfege } from '../../../core/music/pitch';
 import type { Recording } from '../../../core/music/recording';
 import type { ClefMode } from '../../../core/music/types';
 import { Select } from '../../../components/Select/Select';
@@ -91,7 +91,7 @@ export function FreeView({ notes, onEdit }: FreeViewProps) {
                   >
                     <FreeNoteGlyph pitch={note.pitch} clefMode={clefMode} />
                     <span className={styles.noteName}>
-                      {midiToNoteName(note.pitch)}
+                      {midiToSolfege(note.pitch)}
                     </span>
                   </div>
                 );

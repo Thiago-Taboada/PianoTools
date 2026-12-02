@@ -1,4 +1,4 @@
-import { midiToNoteName } from '../../core/music/pitch';
+import { midiToSolfege } from '../../core/music/pitch';
 import type { NormalizedMidiNote } from '../../core/midi/types';
 import styles from './IncomingNotes.module.css';
 
@@ -19,7 +19,7 @@ export function IncomingNotes({ notes }: IncomingNotesProps) {
               <span className={note.type === 'note-on' ? styles.on : styles.off}>
                 {note.type === 'note-on' ? 'Pulsada' : 'Soltada'}
               </span>
-              <span>{midiToNoteName(note.pitch)}</span>
+              <span>{midiToSolfege(note.pitch)}</span>
             </li>
           ))}
         </ul>

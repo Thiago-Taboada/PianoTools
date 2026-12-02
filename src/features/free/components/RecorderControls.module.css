@@ -42,7 +42,10 @@
 
 .primary:disabled {
   cursor: not-allowed;
-  opacity: 0.6;
+  /* LED apagado: el botón principal sigue en su sitio, pero sin naranja. */
+  background: var(--led-off);
+  color: var(--muted);
+  box-shadow: none;
 }
 
 .dot {

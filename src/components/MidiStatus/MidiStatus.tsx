@@ -7,7 +7,7 @@ const STATUS_LABEL: Record<MidiConnectionStatus, string> = {
   disconnected: 'MIDI desconectado',
   'permission-pending': 'Permiso MIDI pendiente',
   unsupported: 'MIDI no compatible',
-  error: 'Error MIDI',
+  error: 'MIDI sin acceso',
 };
 
 interface MidiStatusProps {
@@ -16,6 +16,7 @@ interface MidiStatusProps {
   selectedDeviceId: string | null;
   errorMessage: string | null;
   onSelectDevice: (deviceId: string) => void;
+  onRetry: () => void;
 }
 
 export function MidiStatus({
@@ -24,6 +25,7 @@ export function MidiStatus({
   selectedDeviceId,
   errorMessage,
   onSelectDevice,
+  onRetry,
 }: MidiStatusProps) {
   return (
     <div className={styles.row}>
@@ -45,6 +47,11 @@ export function MidiStatus({
         </div>
       ) : null}
       {errorMessage ? <span className={styles.message}>{errorMessage}</span> : null}
+      {status === 'error' ? (
+        <button type="button" className={styles.retry} onClick={onRetry}>
+          Reintentar
+        </button>
+      ) : null}
     </div>
   );
 }

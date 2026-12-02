@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { Select } from '../../../components/Select/Select';
 import { ScoreSheet } from '../../../components/ScoreSheet/ScoreSheet';
-import { midiToNoteName } from '../../../core/music/pitch';
+import { midiToSolfege } from '../../../core/music/pitch';
 import { measureSeconds, onsetTicks, quantize, secondsPerTick } from '../../../core/notation/quantize';
 import type { useSongPlayer } from '../hooks/useSongPlayer';
 import { PianoRoll } from './PianoRoll';
@@ -202,7 +202,7 @@ export function SongsView({ player }: SongsViewProps) {
             </label>
             <p className={styles.status} role="status" aria-live="polite">
               {waiting
-                ? `Toca ${targets.map((pitch) => midiToNoteName(pitch)).join(' · ')}`
+                ? `Toca ${targets.map((pitch) => midiToSolfege(pitch)).join(' · ')}`
                 : playing
                   ? 'Sonando…'
                   : 'En pausa'}
