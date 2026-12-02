@@ -130,8 +130,3 @@
   white-space: nowrap;
   color: var(--muted);
 }
-
-.volume input {
-  width: 7rem;
-  accent-color: var(--accent);
-}

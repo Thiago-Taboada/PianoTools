@@ -1,0 +1,71 @@
+.level {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+
+.value {
+  font-family: var(--font-readout);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Alto de la fila del medidor: el contexto lo iguala a sus otros controles
+   con --level-slot (p. ej. 2.6rem en la barra del metrónomo). */
+.slot {
+  display: flex;
+  align-items: center;
+  min-height: var(--level-slot, auto);
+}
+
+.meter {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid #000;
+  border-radius: 3px;
+  background: #050505;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+
+.meter:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.meter input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.segment {
+  width: 6px;
+  height: 12px;
+  border-radius: 1px;
+  background: var(--led-off);
+}
+
+.on {
+  background: var(--accent);
+  box-shadow: 0 0 6px rgba(255, 138, 31, 0.7);
+}

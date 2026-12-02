@@ -16,6 +16,7 @@ import { SongsView } from '../features/songs/components/SongsView';
 import { useSongPlayer } from '../features/songs/hooks/useSongPlayer';
 import { useMidiInput } from '../hooks/useMidiInput';
 import { PIANO_SOUNDS, usePianoSound, type PianoSoundId } from '../hooks/usePianoSound';
+import { LevelMeter } from '../components/LevelMeter/LevelMeter';
 import { Select } from '../components/Select/Select';
 import styles from './App.module.css';
 
@@ -127,20 +128,13 @@ export default function App() {
             }))}
           />
         </label>
-        <label
-          className={styles.volume}
+        <LevelMeter
+          label="Piano"
+          value={piano.volume}
+          onChange={piano.setVolume}
+          ariaLabel="Volumen del piano"
           title="Sonido de las notas que tocas. Bájalo a 0 si tu teclado ya suena."
-        >
-          Piano {Math.round(piano.volume * 100)} %
-          <input
-            type="range"
-            min={0}
-            max={100}
-            aria-label="Volumen del piano"
-            value={Math.round(piano.volume * 100)}
-            onChange={(event) => piano.setVolume(Number(event.target.value) / 100)}
-          />
-        </label>
+        />
         <MidiStatus status={midi.status} devices={midi.devices} selectedDeviceId={midi.selectedDeviceId} errorMessage={midi.errorMessage} onSelectDevice={midi.selectDevice} onRetry={midi.retry} />
       </header>
       <main className={styles.main}>
