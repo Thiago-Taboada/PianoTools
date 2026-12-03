@@ -79,11 +79,12 @@ function startVoice(
   sound: PianoSound,
   pitch: number,
   velocity: number,
+  level = 1,
 ): Voice {
   const context = output.context;
   const now = context.currentTime;
   const frequency = 440 * 2 ** ((pitch - 69) / 12);
-  const peak = PEAK * Math.max(0.15, velocity / 127);
+  const peak = PEAK * Math.max(0.15, velocity / 127) * level;
 
   const gain = context.createGain();
   gain.gain.setValueAtTime(0, now);
@@ -178,15 +179,18 @@ export function usePianoSound() {
     };
   }, []);
 
-  /** Hace sonar notas desde código (demostraciones), sin pasar por la entrada MIDI. */
-  const play = useCallback((pitches: number[], seconds: number) => {
-    if (volumeRef.current === 0) {
+  /**
+   * Hace sonar notas desde código (demostraciones, acompañamiento), sin pasar
+   * por la entrada MIDI. `level` (0–1) escala su volumen sobre el general.
+   */
+  const play = useCallback((pitches: number[], seconds: number, level = 1) => {
+    if (volumeRef.current === 0 || level <= 0) {
       return;
     }
     outputRef.current ??= createOutput(volumeRef.current);
     const output = outputRef.current;
     const voices = pitches.map((pitch) =>
-      startVoice(output, PIANO_SOUNDS[soundRef.current], pitch, 90),
+      startVoice(output, PIANO_SOUNDS[soundRef.current], pitch, 90, level),
     );
     window.setTimeout(() => voices.forEach(releaseVoice), seconds * 1000);
   }, []);

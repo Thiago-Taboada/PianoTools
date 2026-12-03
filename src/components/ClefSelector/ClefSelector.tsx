@@ -36,13 +36,17 @@ interface ClefSelectorProps {
   value: ClefMode;
   onChange: (value: ClefMode) => void;
   disabled?: boolean;
+  /** Etiqueta del grupo (por defecto «Clave»). */
+  label?: string;
+  className?: string;
 }
 
 /** Selector de clave (sol / fa / ambas) con el glifo de cada clave. */
-export function ClefSelector({ value, onChange, disabled }: ClefSelectorProps) {
+export function ClefSelector({ value, onChange, disabled, label = 'Clave', className }: ClefSelectorProps) {
   return (
     <Segmented<ClefMode>
-      label="Clave"
+      label={label}
+      className={className}
       value={value}
       options={OPTIONS}
       onChange={onChange}

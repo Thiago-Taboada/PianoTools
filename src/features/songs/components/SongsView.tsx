@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
-import { Select } from '../../../components/Select/Select';
+import { ClefSelector } from '../../../components/ClefSelector/ClefSelector';
+import { Knob } from '../../../components/Knob/Knob';
+import { Segmented } from '../../../components/Segmented/Segmented';
+import { Switch } from '../../../components/Switch/Switch';
 import { ScoreSheet } from '../../../components/ScoreSheet/ScoreSheet';
 import { midiToSolfege } from '../../../core/music/pitch';
 import {
@@ -8,14 +11,17 @@ import {
   quantize,
   secondsPerTick,
 } from '../../../core/notation/quantize';
-import type { Hand, useSongPlayer } from '../hooks/useSongPlayer';
+import {
+  MAX_SPEED,
+  MIN_SPEED,
+  type useSongPlayer,
+} from '../hooks/useSongPlayer';
+import { songEnd } from '../services/timeline';
 import { PianoRoll } from './PianoRoll';
 import styles from './SongsView.module.css';
 
 type Player = ReturnType<typeof useSongPlayer>;
 
-const SPEEDS = ['0.5', '0.75', '1'] as const;
-type Speed = (typeof SPEEDS)[number];
 type View = 'roll' | 'score';
 const MEASURE_POLL_MS = 100;
 
@@ -43,12 +49,15 @@ export function SongsView({ player }: SongsViewProps) {
     restart,
     speed,
     setSpeed,
+    rampUp,
+    setRampUp,
+    livePercent,
     waitMode,
     setWaitMode,
     hand,
     setHand,
-    accompany,
-    setAccompany,
+    accompanyVolume,
+    setAccompanyVolume,
     waiting,
     targets,
     range,
@@ -92,6 +101,24 @@ export function SongsView({ player }: SongsViewProps) {
     const interval = window.setInterval(read, MEASURE_POLL_MS);
     return () => window.clearInterval(interval);
   }, [view, score, getPosition]);
+
+  // Barra de progreso: la posición vive fuera de React, así que se pinta por
+  // frame directamente en el estilo (sin re-renderizar).
+  const progressRef = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!song) {
+      return;
+    }
+    const end = songEnd(song.notes);
+    let frame = 0;
+    const draw = () => {
+      const done = end > 0 ? Math.min(1, Math.max(0, getPosition() / end)) : 0;
+      progressRef.current?.style.setProperty('transform', `scaleX(${done})`);
+      frame = requestAnimationFrame(draw);
+    };
+    draw();
+    return () => cancelAnimationFrame(frame);
+  }, [song, getPosition]);
 
   // Espacio = reproducir / pausar, sin soltar el teclado.
   useEffect(() => {
@@ -163,97 +190,146 @@ export function SongsView({ player }: SongsViewProps) {
 
         {song ? (
           <>
+            {/* Transporte: la acción principal manda; reiniciar y abrir otra
+                pieza son botones cuadrados a su lado. */}
             <div className={styles.transport}>
               <button
                 type="button"
                 className={styles.primary}
                 aria-keyshortcuts="Space"
+                aria-label={playing ? 'Pausa' : countdown !== null ? 'Cancelar' : 'Reproducir'}
+                title={playing ? 'Pausa (Espacio)' : countdown !== null ? 'Cancelar' : 'Reproducir (Espacio)'}
                 onClick={togglePlay}
               >
-                {playing ? 'Pausa' : countdown !== null ? 'Cancelar' : 'Reproducir'}
+                {/* Símbolos de transporte, como en un equipo; el nombre va en aria-label. */}
+                {countdown !== null ? (
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <rect x="6" y="6" width="12" height="12" rx="1.5" />
+                  </svg>
+                ) : playing ? (
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <rect x="6" y="5" width="4" height="14" rx="1" />
+                    <rect x="14" y="5" width="4" height="14" rx="1" />
+                  </svg>
+                ) : (
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" />
+                  </svg>
+                )}
                 <kbd className={styles.kbd}>Espacio</kbd>
               </button>
-              <button type="button" className={styles.ghost} onClick={restart}>
-                Reiniciar
+              <button
+                type="button"
+                className={styles.iconButton}
+                aria-label="Reiniciar"
+                title="Reiniciar"
+                onClick={restart}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M3 12a9 9 0 1 0 3-6.7" />
+                  <polyline points="3 3 3 9 9 9" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                className={styles.iconButton}
+                aria-label="Abrir otro archivo"
+                title="Abrir otro archivo (o arrástralo a la vista)"
+                onClick={() => inputRef.current?.click()}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                </svg>
               </button>
             </div>
-            <div className={styles.settings}>
-              <label className={styles.label}>
-                Velocidad
-                <Select<Speed>
-                  value={String(speed) as Speed}
-                  onChange={(value) => setSpeed(Number(value))}
-                  options={SPEEDS.map((value) => ({
-                    value,
-                    label: `${Math.round(Number(value) * 100)} %`,
-                  }))}
-                />
-              </label>
-              <label className={styles.label}>
-                Vista
-                <Select<View>
-                  value={view}
-                  onChange={setView}
-                  options={[
-                    { value: 'roll', label: 'Teclas cayendo' },
-                    { value: 'score', label: 'Partitura' },
-                  ]}
-                />
-              </label>
-              <label
-                className={styles.label}
-                title="Esperar: la canción se para en cada nota hasta que la toques."
-              >
-                Modo
-                <Select<'wait' | 'flow'>
-                  value={waitMode ? 'wait' : 'flow'}
-                  onChange={(value) => setWaitMode(value === 'wait')}
-                  options={[
-                    { value: 'wait', label: 'Esperar mis notas' },
-                    { value: 'flow', label: 'Seguir el ritmo' },
-                  ]}
-                />
-              </label>
-              <label
-                className={styles.label}
-                title="Las claves salen de las pistas del archivo; si solo hay una, se reparten en el Do4."
-              >
-                Tocar
-                <Select<Hand>
-                  value={hand}
-                  onChange={setHand}
-                  options={[
-                    { value: 'both', label: 'Ambas claves' },
-                    { value: 'treble', label: 'Clave de sol' },
-                    { value: 'bass', label: 'Clave de fa' },
-                  ]}
-                />
-              </label>
-              {hand !== 'both' ? (
-                <label className={styles.label}>
-                  Clave no tocada
-                  <Select<'on' | 'off'>
-                    value={accompany ? 'on' : 'off'}
-                    onChange={(value) => setAccompany(value === 'on')}
-                    options={[
-                      { value: 'on', label: 'Acompañamiento' },
-                      { value: 'off', label: 'Silenciada' },
-                    ]}
-                  />
-                </label>
-              ) : null}
-            </div>
-          </>
-        ) : null}
 
-        {/* Sin pieza es la acción principal; con pieza, secundaria y al pie. */}
-        <button
-          type="button"
-          className={`${song ? styles.ghost : styles.primary} ${song ? styles.openAgain : ''}`}
-          onClick={() => inputRef.current?.click()}
-        >
-          {song ? 'Abrir otro archivo' : 'Abrir archivo'}
-        </button>
+            <section className={styles.group} aria-label="Velocidad">
+              <Knob
+                label="Velocidad"
+                ariaLabel="Velocidad de la pieza"
+                value={Math.round(speed * 100)}
+                min={MIN_SPEED * 100}
+                max={MAX_SPEED * 100}
+                step={5}
+                onChange={(value) => setSpeed(value / 100)}
+                valueText={`${Math.round(speed * 100)} %`}
+                readout={`${Math.round(speed * 100)} %`}
+                detail={
+                  !rampUp
+                    ? 'constante'
+                    : playing || livePercent !== Math.round(speed * 100)
+                      ? `ahora ${livePercent} %`
+                      : 'sube a 100 %'
+                }
+              />
+              <Switch
+                className={styles.compactSwitch}
+                label="Subir hasta 100 %"
+                title="Empieza a esta velocidad y sube poco a poco hasta la normal al final de la pieza"
+                checked={rampUp}
+                disabled={speed >= 1}
+                onChange={setRampUp}
+              />
+            </section>
+
+            <section className={styles.group} aria-label="Práctica">
+              <Segmented<View>
+                className={styles.fill}
+                label="Vista"
+                value={view}
+                onChange={setView}
+                options={[
+                  { value: 'roll', label: 'Teclas', title: 'Teclas cayendo (piano roll)' },
+                  { value: 'score', label: 'Partitura' },
+                ]}
+              />
+              <Segmented<'wait' | 'flow'>
+                className={styles.fill}
+                label="Modo"
+                value={waitMode ? 'wait' : 'flow'}
+                onChange={(value) => setWaitMode(value === 'wait')}
+                options={[
+                  {
+                    value: 'wait',
+                    label: 'Esperar',
+                    title: 'La pieza se para en cada nota hasta que la toques',
+                  },
+                  { value: 'flow', label: 'Seguir', title: 'Sigue el ritmo sin pararse' },
+                ]}
+              />
+              <ClefSelector
+                className={styles.fill}
+                label="Tocar"
+                value={hand}
+                onChange={setHand}
+              />
+              {hand !== 'both' ? (
+                <Knob
+                  label="Acompañamiento"
+                  ariaLabel="Volumen del acompañamiento (la clave que no tocas)"
+                  value={Math.round(accompanyVolume * 100)}
+                  min={0}
+                  max={100}
+                  step={5}
+                  onChange={(value) => setAccompanyVolume(value / 100)}
+                  valueText={accompanyVolume > 0 ? `${Math.round(accompanyVolume * 100)} %` : 'en silencio'}
+                  readout={`${Math.round(accompanyVolume * 100)} %`}
+                  detail={accompanyVolume > 0 ? `suena la clave de ${hand === 'treble' ? 'fa' : 'sol'}` : 'en silencio'}
+                />
+              ) : null}
+            </section>
+          </>
+        ) : (
+          // Sin pieza, abrir un archivo es la acción principal.
+          <button
+            type="button"
+            className={styles.primary}
+            onClick={() => inputRef.current?.click()}
+          >
+            Abrir archivo
+          </button>
+        )}
+
         <input
           ref={inputRef}
           type="file"
@@ -271,6 +347,12 @@ export function SongsView({ player }: SongsViewProps) {
 
       {/* Envoltorio para que la cuenta atrás tape el escenario aunque la partitura tenga scroll. */}
       <div className={styles.stageWrap}>
+        {song ? (
+          // Solo informa de por dónde va la pieza (sin interacción).
+          <div className={styles.progress} aria-hidden="true">
+            <span ref={progressRef} className={styles.progressFill} />
+          </div>
+        ) : null}
         <div
           className={`${styles.stage} ${view === 'score' && score ? styles.scoreStage : ''} ${dragging ? styles.dragging : ''}`}
         >

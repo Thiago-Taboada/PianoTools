@@ -22,6 +22,22 @@ const EMPTY: number[] = [];
 // Al reanudar o saltar, no se tocan de golpe las notas de acompañamiento que ya pasaron.
 const ACCOMPANY_LATE_S = 0.25;
 
+/** Velocidad (1 = original): límites del mando. El aumento gradual llega a 1. */
+export const MIN_SPEED = 0.4;
+export const MAX_SPEED = 1.2;
+const RAMP_TARGET = 1;
+
+/**
+ * Velocidad en un punto de la pieza: la de partida o, con aumento gradual,
+ * de la de partida (al empezar) a la objetivo (al final), en línea recta.
+ */
+export function speedAt(position: number, end: number, base: number, rampTo: number | null): number {
+  if (rampTo === null || rampTo <= base || end <= 0) {
+    return base;
+  }
+  return base + (rampTo - base) * Math.min(1, Math.max(0, position / end));
+}
+
 /** Qué mano toca el usuario: las dos, o solo la de sol (derecha) o la de fa (izquierda). */
 export type Hand = 'both' | 'treble' | 'bass';
 
@@ -33,18 +49,26 @@ export type Hand = 'both' | 'treble' | 'bass';
  * propio bucle sin re-renderizar React a 60 fps; el estado de React solo
  * cambia en eventos discretos (play/pausa, notas objetivo, espera).
  */
-export function useSongPlayer(playNotes: (pitches: number[], seconds: number) => void) {
+export function useSongPlayer(
+  playNotes: (pitches: number[], seconds: number, level?: number) => void,
+) {
   const [song, setSong] = useState<MusicalDocument | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
+  // Velocidad de partida (el mando) y si sube poco a poco hasta la normal (100 %).
   const [speed, setSpeedState] = useState(1);
+  const [rampUp, setRampUpState] = useState(false);
+  // Velocidad que suena ahora, en % entero (cambia sola con el aumento gradual).
+  const [livePercent, setLivePercent] = useState(100);
   const [waitMode, setWaitModeState] = useState(true);
   // Notas que el teclado debe marcar ahora y si el modo espera está parado.
   const [targets, setTargets] = useState<number[]>(EMPTY);
   const [waiting, setWaiting] = useState(false);
   const [hand, setHandState] = useState<Hand>('both');
   // La mano que no toca el usuario: suena sola (acompañamiento) o en silencio.
-  const [accompany, setAccompany] = useState(true);
+  // Volumen de la clave que no toca el usuario (0 = en silencio).
+  const [accompanyVolume, setAccompanyVolumeState] = useState(0.8);
+  const accompanyVolumeRef = useRef(0.8);
   // Segundos que faltan para arrancar tras pulsar Reproducir (null = sin cuenta).
   const [countdown, setCountdown] = useState<number | null>(null);
   const countdownTimerRef = useRef<number | null>(null);
@@ -53,6 +77,8 @@ export function useSongPlayer(playNotes: (pitches: number[], seconds: number) =>
   const anchorTimeRef = useRef(0);
   const playingRef = useRef(false);
   const speedRef = useRef(1);
+  const baseSpeedRef = useRef(1);
+  const rampUpRef = useRef(false);
   const waitModeRef = useRef(true);
   const waitingRef = useRef(false);
   const nextGroupRef = useRef(0);
@@ -69,7 +95,7 @@ export function useSongPlayer(playNotes: (pitches: number[], seconds: number) =>
     return { mine: notes.filter(ownHand), others: notes.filter((note) => !ownHand(note)) };
   }, [song, hand]);
   const groups = useMemo(() => groupByOnset(mine), [mine]);
-  const accompaniment = accompany ? others : EMPTY_NOTES;
+  const accompaniment = accompanyVolume > 0 ? others : EMPTY_NOTES;
   // Siguiente nota de acompañamiento por sonar.
   const accompanyIndexRef = useRef(0);
   const end = useMemo(() => (song ? songEnd(song.notes) : 0), [song]);
@@ -97,6 +123,24 @@ export function useSongPlayer(playNotes: (pitches: number[], seconds: number) =>
     [getPosition],
   );
 
+  // Ajusta la velocidad a la que toca en `position` (re-anclando si cambia).
+  const applySpeed = useCallback(
+    (position: number) => {
+      const next = speedAt(
+        position,
+        end,
+        baseSpeedRef.current,
+        rampUpRef.current ? RAMP_TARGET : null,
+      );
+      if (Math.abs(next - speedRef.current) > 1e-4) {
+        reanchor(position);
+        speedRef.current = next;
+      }
+      setLivePercent(Math.round(next * 100));
+    },
+    [end, reanchor],
+  );
+
   const setWaitingBoth = (value: boolean) => {
     waitingRef.current = value;
     setWaiting(value);
@@ -119,11 +163,12 @@ export function useSongPlayer(playNotes: (pitches: number[], seconds: number) =>
 
   const restart = useCallback(() => {
     reanchor(-LEAD_IN_S);
+    applySpeed(-LEAD_IN_S);
     nextGroupRef.current = 0;
     hitRef.current = new Set();
     setWaitingBoth(false);
     setTargets(EMPTY);
-  }, [reanchor]);
+  }, [reanchor, applySpeed]);
 
   const play = useCallback(() => {
     if (!song) {
@@ -167,12 +212,33 @@ export function useSongPlayer(playNotes: (pitches: number[], seconds: number) =>
 
   const setSpeed = useCallback(
     (value: number) => {
-      reanchor();
-      speedRef.current = value;
+      baseSpeedRef.current = value;
       setSpeedState(value);
+      // Subir hasta la normal solo tiene sentido partiendo de más despacio.
+      if (value >= RAMP_TARGET && rampUpRef.current) {
+        rampUpRef.current = false;
+        setRampUpState(false);
+      }
+      applySpeed(getPosition());
     },
-    [reanchor],
+    [applySpeed, getPosition],
   );
+
+  /** Aumento gradual: de la velocidad de partida (inicio) a 100 % (final de la pieza). */
+  const setRampUp = useCallback(
+    (value: boolean) => {
+      const on = value && baseSpeedRef.current < RAMP_TARGET;
+      rampUpRef.current = on;
+      setRampUpState(on);
+      applySpeed(getPosition());
+    },
+    [applySpeed, getPosition],
+  );
+
+  const setAccompanyVolume = useCallback((value: number) => {
+    accompanyVolumeRef.current = value;
+    setAccompanyVolumeState(value);
+  }, []);
 
   const setWaitMode = useCallback(
     (value: boolean) => {
@@ -222,6 +288,9 @@ export function useSongPlayer(playNotes: (pitches: number[], seconds: number) =>
     let lastTargets = '';
     const tick = () => {
       let position = getPosition();
+      if (rampUpRef.current) {
+        applySpeed(position);
+      }
       const group = groups[nextGroupRef.current];
 
       if (waitModeRef.current) {
@@ -248,7 +317,7 @@ export function useSongPlayer(playNotes: (pitches: number[], seconds: number) =>
       ) {
         const note = accompaniment[accompanyIndexRef.current];
         if (note.start >= position - ACCOMPANY_LATE_S) {
-          playNotes([note.pitch], note.duration / speedRef.current);
+          playNotes([note.pitch], note.duration / speedRef.current, accompanyVolumeRef.current);
         }
         accompanyIndexRef.current += 1;
       }
@@ -273,7 +342,7 @@ export function useSongPlayer(playNotes: (pitches: number[], seconds: number) =>
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [playing, groups, end, mine, accompaniment, playNotes, getPosition, reanchor, advanceGroup]);
+  }, [playing, groups, end, mine, accompaniment, playNotes, getPosition, reanchor, advanceGroup, applySpeed]);
 
   // Al cambiar de mano, la próxima espera es el primer acorde de la nueva mano
   // que aún no ha pasado (solo refs; el estado lo limpia `setHand`).
@@ -336,12 +405,15 @@ export function useSongPlayer(playNotes: (pitches: number[], seconds: number) =>
     restart,
     speed,
     setSpeed,
+    rampUp,
+    setRampUp,
+    livePercent,
     waitMode,
     setWaitMode,
     hand,
     setHand,
-    accompany,
-    setAccompany,
+    accompanyVolume,
+    setAccompanyVolume,
     waiting,
     targets,
     range,
