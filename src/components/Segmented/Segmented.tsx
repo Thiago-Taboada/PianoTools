@@ -19,8 +19,6 @@ interface SegmentedProps<T extends string> {
   disabled?: boolean;
   /** Etiquetas en Chivo Mono (números). */
   mono?: boolean;
-  /** Oculta la etiqueta a la vista (sigue siendo el nombre accesible). */
-  hideLabel?: boolean;
   className?: string;
 }
 
@@ -36,7 +34,6 @@ export function Segmented<T extends string>({
   onChange,
   disabled = false,
   mono = false,
-  hideLabel = false,
   className,
 }: SegmentedProps<T>) {
   const name = useId();
@@ -47,7 +44,7 @@ export function Segmented<T extends string>({
       aria-label={label}
       aria-disabled={disabled || undefined}
     >
-      {hideLabel ? null : label}
+      {label}
       <span className={styles.track}>
         {options.map((option) => (
           <label

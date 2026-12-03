@@ -254,9 +254,10 @@ export function SongsView({ player }: SongsViewProps) {
                 onChange={(value) => setSpeed(value / 100)}
                 valueText={`${Math.round(speed * 100)} %`}
                 readout={`${Math.round(speed * 100)} %`}
+                // Solo con aumento gradual: el interruptor de abajo ya dice si está apagado.
                 detail={
                   !rampUp
-                    ? 'constante'
+                    ? undefined
                     : playing || livePercent !== Math.round(speed * 100)
                       ? `ahora ${livePercent} %`
                       : 'sube a 100 %'
@@ -265,7 +266,11 @@ export function SongsView({ player }: SongsViewProps) {
               <Switch
                 className={styles.compactSwitch}
                 label="Subir hasta 100 %"
-                title="Empieza a esta velocidad y sube poco a poco hasta la normal al final de la pieza"
+                title={
+                  speed >= 1
+                    ? 'Baja la velocidad por debajo de 100 % para subirla poco a poco hasta la normal'
+                    : 'Empieza a esta velocidad y sube poco a poco hasta la normal al final de la pieza'
+                }
                 checked={rampUp}
                 disabled={speed >= 1}
                 onChange={setRampUp}
