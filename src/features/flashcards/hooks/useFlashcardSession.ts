@@ -29,7 +29,7 @@ const FEEDBACK_MS = 900;
 const SUMMARY_RESTART_GRACE_MS = 1500;
 
 export function useFlashcardSession() {
-  const [difficultyId, setDifficultyId] = useState<DifficultyId>('beginner');
+  const [difficultyId, setDifficultyId] = useState<DifficultyId>('central');
   const [sessionLength, setSessionLength] = useState(DEFAULT_SESSION_LENGTH);
   const [clefMode, setClefMode] = useState<ClefMode>('treble');
   const [notesPerExercise, setNotesPerExerciseState] = useState(

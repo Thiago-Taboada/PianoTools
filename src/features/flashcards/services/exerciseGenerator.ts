@@ -13,25 +13,16 @@ import type {
 
 export const DIFFICULTIES: DifficultyOption[] = [
   {
-    id: 'beginner',
-    label: 'Zona central (fácil)',
-    description: 'Rango estrecho alrededor del centro (Do4–Sol4).',
-    range: { min: 60, max: 67 },
-    clef: 'treble',
+    id: 'central',
+    label: 'Zona central',
+    short: 'Central',
+    ranges: { treble: { min: 60, max: 67 }, bass: { min: 53, max: 60 } },
   },
   {
-    id: 'intermediate',
-    label: 'Una octava',
-    description: 'Una octava desde Do4 (Do4–Do5).',
-    range: { min: 60, max: 72 },
-    clef: 'treble',
-  },
-  {
-    id: 'wide',
-    label: 'Rango amplio',
-    description: 'Más de dos octavas con líneas adicionales (Sol3–La5).',
-    range: { min: 55, max: 81 },
-    clef: 'treble',
+    id: 'full',
+    label: 'Toda la clave',
+    short: 'Amplio',
+    ranges: { treble: pitchesForClefRange('treble'), bass: pitchesForClefRange('bass') },
   },
 ];
 
@@ -65,15 +56,20 @@ function resolveClef(clefMode: ClefMode): Clef {
   return clefMode;
 }
 
-function resolveRange(
-  clefMode: ClefMode,
-  clef: Clef,
-  difficulty: DifficultyOption,
-): NoteRange {
-  if (clefMode === 'treble') {
-    return difficulty.range;
-  }
-  return pitchesForClefRange(clef);
+function resolveRange(clef: Clef, difficulty: DifficultyOption): NoteRange {
+  return difficulty.ranges[clef];
+}
+
+/**
+ * Rango total de una dificultad con la clave elegida (en «Ambas», la unión de
+ * los dos: p. ej. Fa3–Sol4 en la zona central). Para mostrarlo y para el teclado.
+ */
+export function rangeForClefMode(difficulty: DifficultyOption, clefMode: ClefMode): NoteRange {
+  const clefs: Clef[] = clefMode === 'both' ? ['treble', 'bass'] : [clefMode];
+  return {
+    min: Math.min(...clefs.map((clef) => difficulty.ranges[clef].min)),
+    max: Math.max(...clefs.map((clef) => difficulty.ranges[clef].max)),
+  };
 }
 
 /**
@@ -117,7 +113,7 @@ function createChordExercise(
   options: CreateExerciseOptions,
 ): FlashcardExercise {
   const clef = resolveClef(options.clefMode);
-  const range = resolveRange(options.clefMode, clef, difficulty);
+  const range = resolveRange(clef, difficulty);
 
   const available =
     options.chordQualities && options.chordQualities.length > 0
@@ -161,7 +157,7 @@ export function createExercise(
   }
 
   const clef = resolveClef(options.clefMode);
-  const range = resolveRange(options.clefMode, clef, difficulty);
+  const range = resolveRange(clef, difficulty);
   const count = Math.min(Math.max(options.notesPerExercise, MIN_NOTES), MAX_NOTES);
 
   let pitches = pickSequencePitches(range, count);

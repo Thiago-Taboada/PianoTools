@@ -104,6 +104,14 @@ export default function App() {
       ? suggestFingerings(practiceTargets, session.exercise!.clef)
       : undefined;
 
+  // Teclado: el rango de la canción en «Tocar»; en Flashcards con clave de fa
+  // (o ambas) baja hasta Do2 para que se vean marcadas las notas graves.
+  const keyboardRange = songActive
+    ? player.range
+    : mode === 'flashcards' && session.clefMode !== 'treble'
+      ? { start: 36, end: 84 }
+      : undefined;
+
   return (
     <div className={styles.shell}>
       <header className={styles.top}>
@@ -159,7 +167,7 @@ export default function App() {
       <footer className={styles.deck}>
         <IncomingNotes notes={midi.recentNotes} />
         <div className={styles.keys}>
-          <PianoKeyboard pressedPitches={midi.pressedPitches} targetPitches={targetPitches} fingerings={fingerings} start={songActive ? player.range?.start : undefined} end={songActive ? player.range?.end : undefined} />
+          <PianoKeyboard pressedPitches={midi.pressedPitches} targetPitches={targetPitches} fingerings={fingerings} start={keyboardRange?.start} end={keyboardRange?.end} />
         </div>
       </footer>
     </div>

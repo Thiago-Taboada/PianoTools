@@ -28,6 +28,8 @@ export const CHORD_INTERVALS: Record<ChordQuality, number[]> = {
 export interface ChordQualityOption {
   id: ChordQuality;
   label: string;
+  /** Etiqueta corta (cifrado) para controles compactos; respeta mayúsculas. */
+  short: string;
 }
 
 /** Sufijo en español que acompaña al nombre de la raíz en la etiqueta. */
@@ -44,13 +46,13 @@ const CHORD_SUFFIX: Record<ChordQuality, string> = {
 /** Calidades disponibles con etiqueta en español para la UI. */
 export function chordQualities(): ChordQualityOption[] {
   return [
-    { id: 'major', label: 'Mayor' },
-    { id: 'minor', label: 'Menor' },
-    { id: 'dim', label: 'Disminuido' },
-    { id: 'aug', label: 'Aumentado' },
-    { id: 'dom7', label: 'Dominante 7 (7)' },
-    { id: 'maj7', label: 'Mayor 7 (maj7)' },
-    { id: 'm7', label: 'Menor 7 (m7)' },
+    { id: 'major', label: 'Mayor', short: 'Mayor' },
+    { id: 'minor', label: 'Menor', short: 'Menor' },
+    { id: 'dim', label: 'Disminuido', short: 'Dism.' },
+    { id: 'aug', label: 'Aumentado', short: 'Aum.' },
+    { id: 'dom7', label: 'Dominante 7 (7)', short: '7' },
+    { id: 'maj7', label: 'Mayor 7 (maj7)', short: 'maj7' },
+    { id: 'm7', label: 'Menor 7 (m7)', short: 'm7' },
   ];
 }
 

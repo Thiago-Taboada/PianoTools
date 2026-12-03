@@ -23,19 +23,32 @@
 .strip {
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
-  gap: 0.9rem 1.4rem;
+  /* Los selectores ocupan toda la altura de la fila (mismas etiquetas arriba,
+     mismos huecos); los botones sueltos se alinean abajo, con los controles. */
+  align-items: stretch;
+  gap: 0.9rem;
 }
 
-.strip > .label {
-  flex: 1 1 11rem;
-  max-width: 16rem;
-}
-
-/* Misma altura que los desplegables para alinear la fila. */
+/* Misma altura que el hueco de los selectores para alinear la fila. */
 .strip > .switch,
 .moreToggle {
   min-height: 2.6rem;
+}
+
+.strip > .switch,
+.strip > .actions {
+  align-self: end;
+}
+
+.subline {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem 1.5rem;
+}
+
+.subline > .moreToggle {
+  flex: none;
 }
 
 .moreToggle {
@@ -89,9 +102,8 @@
   border-top: 1px solid var(--line);
 }
 
-.more > .label,
 .group {
-  flex: 0 1 16rem;
+  flex: 0 1 auto;
 }
 
 .group {
@@ -211,10 +223,11 @@
 .switchTrack {
   position: relative;
   flex-shrink: 0;
-  width: 40px;
-  height: 22px;
+  width: 2.6rem;
+  height: 1.4rem;
+  border: 1px solid #000;
   border-radius: 999px;
-  background: var(--line);
+  background: var(--led-off);
   transition: background-color 150ms ease;
 }
 
@@ -222,11 +235,10 @@
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 18px;
-  height: 18px;
+  width: calc(1.4rem - 6px);
+  height: calc(1.4rem - 6px);
   border-radius: 999px;
-  background: #fff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  background: var(--muted);
   transition: transform 180ms ease;
 }
 
@@ -235,7 +247,8 @@
 }
 
 .switchInput:checked + .switchTrack .switchThumb {
-  transform: translateX(18px);
+  background: var(--accent-on);
+  transform: translateX(1.2rem);
 }
 
 .switchInput:focus-visible + .switchTrack {
@@ -260,19 +273,6 @@
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--muted);
-}
-
-.label input {
-  width: 100%;
-  border: 1px solid #000;
-  background-color: var(--field);
-  color: var(--ink);
-  border-radius: 4px;
-  padding: 0.65rem 0.75rem;
-  font: inherit;
-  font-weight: 500;
-  letter-spacing: 0.02em;
-  text-transform: none;
 }
 
 /* Contador de la sesión impreso en el LCD, arriba a la izquierda. */
@@ -439,20 +439,9 @@
 }
 
 .qualityList {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.35rem 0.75rem;
-  margin-top: 0.1rem;
-}
-
-.quality {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
   gap: 0.4rem;
-  font-size: 0.85rem;
-  color: var(--ink);
+  max-width: 34rem;
 }
 
-.quality input {
-  width: auto;
-}

@@ -1,0 +1,64 @@
+/* Mismo pulsador que los botones de modo de la cabecera: degradado, borde
+   negro, brillo superior y un LED que se enciende al marcarlo. */
+.toggle {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.7rem 0.45rem;
+  border: 1px solid #000;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #2a2b2e, #202124);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 2px 3px rgba(0, 0, 0, 0.5);
+  color: var(--muted);
+  min-width: 3rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  /* Sin mayúsculas: en cifrado de acordes m7 y M7 son cosas distintas. */
+  text-transform: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.toggle:hover {
+  color: var(--ink);
+}
+
+.toggle input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.led {
+  width: 18px;
+  height: 4px;
+  border-radius: 3px;
+  background: var(--led-off);
+}
+
+.toggle:has(input:checked) {
+  color: var(--ink);
+}
+
+.toggle:has(input:checked) .led {
+  background: var(--accent);
+  box-shadow: 0 0 8px rgba(255, 138, 31, 0.8);
+}
+
+.toggle:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.toggle:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.toggle:has(input:disabled):hover {
+  color: var(--muted);
+}

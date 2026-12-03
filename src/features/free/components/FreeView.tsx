@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from 'react';
+import { ClefSelector } from '../../../components/ClefSelector/ClefSelector';
 import { midiToSolfege } from '../../../core/music/pitch';
 import type { Recording } from '../../../core/music/recording';
 import type { ClefMode } from '../../../core/music/types';
@@ -23,22 +24,6 @@ interface FreeViewProps {
 // como variables CSS sin `any`. `--offset-x` es el translateX (px) del glyph.
 type NoteStyle = CSSProperties & { '--fade-ms': string; '--offset-x': string };
 
-// Claves con su glifo en Bravura (la fuente de notación que ya carga VexFlow):
-// U+E050 clave de sol, U+E062 clave de fa (SMuFL). La tinta de cada glifo no
-// está centrada en su línea base (medido: sol 1,1 em arriba y 0,7 em abajo; fa
-// 0,3 em arriba y 0,65 em abajo), así que `shift` la baja/sube para centrarla.
-const TREBLE_GLYPH = { char: '', shift: '0.2em' };
-const BASS_GLYPH = { char: '', shift: '-0.175em' };
-const CLEF_OPTIONS: {
-  value: ClefMode;
-  label: string;
-  glyphs: { char: string; shift: string }[];
-}[] = [
-  { value: 'treble', label: 'Sol', glyphs: [TREBLE_GLYPH] },
-  { value: 'bass', label: 'Fa', glyphs: [BASS_GLYPH] },
-  { value: 'both', label: 'Ambas', glyphs: [TREBLE_GLYPH, BASS_GLYPH] },
-];
-
 // Desplazamiento horizontal (px, en unidades base del SVG) entre notas
 // consecutivas. Puramente presentacional: el modo libre no tiene ritmo.
 const SLOT_WIDTH = 56;
@@ -62,30 +47,7 @@ export function FreeView({ notes, onEdit }: FreeViewProps) {
   return (
     <section className={styles.stage}>
       <div className={styles.toolbar}>
-        <div className={styles.clef} role="radiogroup" aria-label="Clave">
-          Clave
-          <span className={styles.clefOptions}>
-            {CLEF_OPTIONS.map(({ value, label, glyphs }) => (
-              <label key={value} className={styles.clefOption}>
-                <input
-                  type="radio"
-                  name="free-clef"
-                  value={value}
-                  checked={clefMode === value}
-                  onChange={() => setClefMode(value)}
-                />
-                <span className={glyphs.length > 1 ? `${styles.clefGlyph} ${styles.clefGlyphPair}` : styles.clefGlyph} aria-hidden="true">
-                  {glyphs.map(({ char, shift }) => (
-                    <span key={char} style={{ transform: `translateY(${shift})` }}>
-                      {char}
-                    </span>
-                  ))}
-                </span>
-                <span className={styles.clefName}>{label}</span>
-              </label>
-            ))}
-          </span>
-        </div>
+        <ClefSelector value={clefMode} onChange={setClefMode} />
         <Metronome metronome={metronome} locked={busy} />
         <RecorderControls recorder={recorder} onShowRecording={() => setClosedPreview(null)} />
       </div>

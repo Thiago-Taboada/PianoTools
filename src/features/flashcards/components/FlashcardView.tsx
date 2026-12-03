@@ -5,10 +5,14 @@ import {
   DIFFICULTIES,
   getDifficulty,
   MAX_NOTES,
+  rangeForClefMode,
   MIN_NOTES,
 } from '../services/exerciseGenerator';
-import { Select } from '../../../components/Select/Select';
-import type { ChordQuality, ClefMode, DifficultyId, ExerciseKind } from '../types';
+import { ClefSelector } from '../../../components/ClefSelector/ClefSelector';
+import { LedToggle } from '../../../components/LedToggle/LedToggle';
+import { RotarySelector } from '../../../components/RotarySelector/RotarySelector';
+import { Segmented } from '../../../components/Segmented/Segmented';
+import type { ChordQuality, DifficultyId, ExerciseKind } from '../types';
 import type { useFlashcardSession } from '../hooks/useFlashcardSession';
 import { useStaffZoom } from '../hooks/useStaffZoom';
 import { SessionSummary } from './SessionSummary';
@@ -18,6 +22,9 @@ import styles from './FlashcardView.module.css';
 type Session = ReturnType<typeof useFlashcardSession>;
 
 const SESSION_LENGTHS = ['5', '10', '15', '20', '25', '30'] as const;
+const NOTE_COUNTS = Array.from({ length: MAX_NOTES - MIN_NOTES + 1 }, (_, index) =>
+  String(MIN_NOTES + index),
+);
 
 // Con el foco en un control, Enter/Espacio/Escape son suyos (pulsar el botón,
 // abrir el desplegable...); el atajo global solo actúa fuera de ellos.
@@ -119,6 +126,8 @@ export function FlashcardView({ session }: FlashcardViewProps) {
   const busy = phase === 'waiting' || phase === 'feedback';
   const { zoom, zoomIn, zoomOut, canZoomIn, canZoomOut } = useStaffZoom();
   const selectedDifficulty = getDifficulty(difficultyId);
+  // Rango real con la clave elegida (en «Ambas», el de las dos juntas).
+  const selectedRange = rangeForClefMode(selectedDifficulty, clefMode);
   const isChords = exerciseKind === 'chords';
   const canStart = phase === 'idle' || phase === 'summary';
   const status = describeStatus(session);
@@ -171,43 +180,29 @@ export function FlashcardView({ session }: FlashcardViewProps) {
     <div className={styles.layout}>
       <aside className={styles.sidebar}>
         <div className={styles.strip}>
-          <label className={styles.label}>
-            Dificultad
-            <Select<DifficultyId>
-              value={difficultyId}
-              disabled={busy}
-              onChange={setDifficultyId}
-              options={DIFFICULTIES.map((item) => ({
-                value: item.id,
-                label: item.label,
-              }))}
-            />
-          </label>
-          <label className={styles.label}>
-            Modo de ejercicio
-            <Select<ExerciseKind>
-              value={exerciseKind}
-              disabled={busy}
-              onChange={setExerciseKind}
-              options={[
-                { value: 'notes', label: 'Notas' },
-                { value: 'chords', label: 'Acordes' },
-              ]}
-            />
-          </label>
-          <label className={styles.label}>
-            Clave
-            <Select<ClefMode>
-              value={clefMode}
-              disabled={busy}
-              onChange={setClefMode}
-              options={[
-                { value: 'treble', label: 'Clave de sol' },
-                { value: 'bass', label: 'Clave de fa' },
-                { value: 'both', label: 'Ambas' },
-              ]}
-            />
-          </label>
+          <RotarySelector<DifficultyId>
+            label="Rango"
+            value={difficultyId}
+            disabled={busy}
+            onChange={setDifficultyId}
+            options={DIFFICULTIES.map((item) => ({
+              value: item.id,
+              label: item.short,
+              title: item.label,
+            }))}
+            detail={`${midiToSolfege(selectedRange.min)}–${midiToSolfege(selectedRange.max)}`}
+          />
+          <Segmented<ExerciseKind>
+            label="Modo de ejercicio"
+            value={exerciseKind}
+            disabled={busy}
+            onChange={setExerciseKind}
+            options={[
+              { value: 'notes', label: 'Notas', title: 'Notas sueltas o en secuencia' },
+              { value: 'chords', label: 'Acordes', title: 'Acordes con nombre, todas las notas a la vez' },
+            ]}
+          />
+          <ClefSelector value={clefMode} disabled={busy} onChange={setClefMode} />
           <label
             className={styles.switch}
             title="Resalta las teclas y la digitación sugerida"
@@ -224,29 +219,6 @@ export function FlashcardView({ session }: FlashcardViewProps) {
             </span>
             <span className={styles.switchText}>Modo práctica</span>
           </label>
-          <button
-            type="button"
-            className={styles.moreToggle}
-            aria-expanded={moreOpen}
-            aria-controls={morePanelId}
-            onClick={() => setMoreOpen((open) => !open)}
-          >
-            Más ajustes
-            <svg
-              className={`${styles.chevron} ${moreOpen ? styles.chevronOpen : ''}`}
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <polyline points="6 9 12 15 18 9" />
-            </svg>
-          </button>
           <div className={styles.actions}>
             {canStart ? (
               <button
@@ -271,28 +243,47 @@ export function FlashcardView({ session }: FlashcardViewProps) {
             )}
           </div>
         </div>
-        <p className={styles.caption}>
-          {selectedDifficulty.description}
-          {clefMode !== 'treble'
-            ? ' En clave de fa el rango lo decide la clave, no la dificultad.'
-            : ''}
-        </p>
+        {/* Debajo de la fila, a la derecha: lo secundario. */}
+        <div className={styles.subline}>
+            <button
+              type="button"
+              className={styles.moreToggle}
+              aria-expanded={moreOpen}
+              aria-controls={morePanelId}
+              onClick={() => setMoreOpen((open) => !open)}
+            >
+              Más ajustes
+              <svg
+                className={`${styles.chevron} ${moreOpen ? styles.chevronOpen : ''}`}
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </button>
+        </div>
         {moreOpen ? (
           <div id={morePanelId} className={styles.more}>
             {isChords ? (
-              <fieldset className={styles.group}>
+              <fieldset className={styles.group} disabled={busy}>
                 <legend className={styles.label}>Calidades de acorde</legend>
                 <div className={styles.qualityList}>
                   {chordQualityOptions().map((option) => (
-                    <label key={option.id} className={styles.quality}>
-                      <input
-                        type="checkbox"
-                        disabled={busy}
-                        checked={chordQualities.includes(option.id)}
-                        onChange={() => toggleChordQuality(option.id)}
-                      />
-                      {option.label}
-                    </label>
+                    <LedToggle
+                      key={option.id}
+                      label={option.short}
+                      title={option.label}
+                      disabled={busy}
+                      checked={chordQualities.includes(option.id)}
+                      onChange={() => toggleChordQuality(option.id)}
+                    />
                   ))}
                 </div>
                 <span className={styles.caption}>
@@ -300,48 +291,41 @@ export function FlashcardView({ session }: FlashcardViewProps) {
                 </span>
               </fieldset>
             ) : (
-              <label
-                className={styles.label}
-                title="Con más de una, se tocan en orden, una tras otra."
-              >
-                Notas en la secuencia: {notesPerExercise}
-                <input
-                  type="range"
-                  min={MIN_NOTES}
-                  max={MAX_NOTES}
-                  step={1}
-                  disabled={busy}
-                  value={notesPerExercise}
-                  onChange={(event) =>
-                    setNotesPerExercise(Number(event.target.value))
-                  }
-                />
-              </label>
+              <Segmented<string>
+                label="Notas en la secuencia"
+                mono
+                value={String(notesPerExercise)}
+                disabled={busy}
+                onChange={(value) => setNotesPerExercise(Number(value))}
+                options={NOTE_COUNTS.map((value) => ({
+                  value,
+                  label: value,
+                  title: 'Con más de una, se tocan en orden, una tras otra.',
+                }))}
+              />
             )}
-            <label
-              className={styles.label}
-              title="Un fallo cuenta como incorrecto aunque luego aciertes."
-            >
-              Al fallar
-              <Select<'retry' | 'next'>
-                value={retryUntilCorrect ? 'retry' : 'next'}
-                disabled={busy}
-                onChange={(value) => setRetryUntilCorrect(value === 'retry')}
-                options={[
-                  { value: 'retry', label: 'Repetir hasta acertar' },
-                  { value: 'next', label: 'Pasar a la siguiente' },
-                ]}
-              />
-            </label>
-            <label className={styles.label}>
-              Ejercicios por sesión
-              <Select<string>
-                value={String(sessionLength)}
-                disabled={busy}
-                onChange={(value) => setSessionLength(Number(value))}
-                options={SESSION_LENGTHS.map((value) => ({ value, label: value }))}
-              />
-            </label>
+            <Segmented<'retry' | 'next'>
+              label="Al fallar"
+              value={retryUntilCorrect ? 'retry' : 'next'}
+              disabled={busy}
+              onChange={(value) => setRetryUntilCorrect(value === 'retry')}
+              options={[
+                {
+                  value: 'retry',
+                  label: 'Repetir',
+                  title: 'Repetir hasta acertar (el fallo cuenta como incorrecto)',
+                },
+                { value: 'next', label: 'Pasar', title: 'Pasar a la siguiente tarjeta' },
+              ]}
+            />
+            <Segmented<string>
+              label="Ejercicios por sesión"
+              mono
+              value={String(sessionLength)}
+              disabled={busy}
+              onChange={(value) => setSessionLength(Number(value))}
+              options={SESSION_LENGTHS.map((value) => ({ value, label: value }))}
+            />
           </div>
         ) : null}
       </aside>

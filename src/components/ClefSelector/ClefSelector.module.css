@@ -1,0 +1,22 @@
+.glyphs {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-family: Bravura, serif;
+  /* La clave de sol ocupa 1,8 em de tinta: a 0,9rem son ~26px, con aire arriba. */
+  font-size: 0.9rem;
+  line-height: 1;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* Bravura declara ascendente = descendente, así que con line-height 1 la línea
+   base queda en el centro de la caja; el `shift` de cada glifo centra la tinta. */
+.glyphs > span {
+  display: block;
+}
+
+.pair {
+  font-size: 0.75rem;
+}

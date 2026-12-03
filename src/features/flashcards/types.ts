@@ -10,7 +10,8 @@ export type ExerciseKind = 'notes' | 'chords';
 
 export type { ChordQuality };
 
-export type DifficultyId = 'beginner' | 'intermediate' | 'wide';
+/** Qué teclas entran: la zona junto al Do central o toda la clave. */
+export type DifficultyId = 'central' | 'full';
 
 export interface NoteRange {
   min: number;
@@ -20,9 +21,10 @@ export interface NoteRange {
 export interface DifficultyOption {
   id: DifficultyId;
   label: string;
-  description: string;
-  range: NoteRange;
-  clef: Clef;
+  /** Etiqueta corta para el selector de la tira de ajustes. */
+  short: string;
+  /** Rango por clave: la misma dificultad se adapta a sol o a fa. */
+  ranges: Record<Clef, NoteRange>;
 }
 
 // Selección de clave de la sesión. Es un ajuste aparte de `DifficultyOption`
