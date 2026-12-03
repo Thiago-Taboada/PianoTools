@@ -35,7 +35,12 @@ export function useFlashcardSession() {
   const [notesPerExercise, setNotesPerExerciseState] = useState(
     DEFAULT_NOTES_PER_EXERCISE,
   );
-  const [practiceMode, setPracticeMode] = useState(false);
+  const [practiceMode, setPracticeModeState] = useState(false);
+  // Si el modo práctica estuvo activo en algún momento de la sesión (para el
+  // aviso de digitación del resumen).
+  const [practiceUsed, setPracticeUsed] = useState(false);
+  // «Repetir fallos»: tarjetas fijas a repasar en orden; `null` = sesión normal.
+  const [replay, setReplay] = useState<FlashcardExercise[] | null>(null);
   // `true`: un fallo no termina la tarjeta; se repite hasta acertar (cuenta como
   // incorrecta igualmente). `false`: el primer fallo pasa a la siguiente.
   const [retryUntilCorrect, setRetryUntilCorrect] = useState(true);
@@ -53,6 +58,9 @@ export function useFlashcardSession() {
   // Último intento fallido mientras se reintenta la misma tarjeta (con
   // `retryUntilCorrect`); `null` si no hay fallo pendiente de corregir.
   const [missedPitches, setMissedPitches] = useState<number[] | null>(null);
+  // Hubo al menos un fallo en la tarjeta actual (no se borra al acertar la
+  // siguiente nota de la secuencia, a diferencia de `missedPitches`).
+  const [hadMiss, setHadMiss] = useState(false);
 
   const startedAtRef = useRef(0);
   const summaryAtRef = useRef(0);
@@ -81,6 +89,7 @@ export function useFlashcardSession() {
     playedRef.current = [];
     setSeqIndex(0);
     setMissedPitches(null);
+    setHadMiss(false);
   };
 
   const clearAdvanceTimer = () => {
@@ -101,22 +110,44 @@ export function useFlashcardSession() {
     );
   }, []);
 
-  const startSession = useCallback(() => {
+  const setPracticeMode = useCallback((value: boolean) => {
+    setPracticeModeState(value);
+    if (value && phaseRef.current !== 'idle' && phaseRef.current !== 'summary') {
+      setPracticeUsed(true);
+    }
+  }, []);
+
+  const beginSession = useCallback((first: FlashcardExercise, cards: FlashcardExercise[] | null) => {
     clearAdvanceTimer();
-    const next = createExercise(difficulty, {
-      clefMode,
-      notesPerExercise,
-      exerciseKind,
-      chordQualities,
-    });
     resetProgress();
+    setReplay(cards);
+    setPracticeUsed(practiceMode);
     setResults([]);
     resultsRef.current = [];
     setLastResult(null);
-    setExercise(next);
+    setExercise(first);
     setPhase('waiting');
     startedAtRef.current = performance.now();
-  }, [difficulty, clefMode, notesPerExercise, exerciseKind, chordQualities]);
+  }, [practiceMode]);
+
+  const startSession = useCallback(() => {
+    beginSession(
+      createExercise(difficulty, { clefMode, notesPerExercise, exerciseKind, chordQualities }),
+      null,
+    );
+  }, [beginSession, difficulty, clefMode, notesPerExercise, exerciseKind, chordQualities]);
+
+  /** Otra sesión solo con las tarjetas que no salieron a la primera. */
+  const repeatMisses = useCallback(() => {
+    const cards = resultsRef.current
+      .filter((item) => item.result !== 'correct')
+      .map((item) => item.exercise);
+    if (cards.length > 0) {
+      beginSession(cards[0], cards);
+    }
+  }, [beginSession]);
+
+  const sessionTotal = replay?.length ?? sessionLength;
 
   const resetSession = useCallback(() => {
     clearAdvanceTimer();
@@ -142,20 +173,22 @@ export function useFlashcardSession() {
       setPhase('feedback');
 
       timeoutRef.current = window.setTimeout(() => {
-        if (nextResults.length >= sessionLength) {
+        if (nextResults.length >= sessionTotal) {
           summaryAtRef.current = performance.now();
           setPhase('summary');
           setExercise(null);
           return;
         }
 
-        const nextExercise = createExercise(difficulty, {
-          clefMode,
-          notesPerExercise,
-          exerciseKind,
-          chordQualities,
-          avoidPitches: previous.expectedPitches,
-        });
+        const nextExercise =
+          replay?.[nextResults.length] ??
+          createExercise(difficulty, {
+            clefMode,
+            notesPerExercise,
+            exerciseKind,
+            chordQualities,
+            avoidPitches: previous.expectedPitches,
+          });
         resetProgress();
         setLastResult(null);
         setExercise(nextExercise);
@@ -163,7 +196,7 @@ export function useFlashcardSession() {
         startedAtRef.current = performance.now();
       }, FEEDBACK_MS);
     },
-    [difficulty, sessionLength, clefMode, notesPerExercise, exerciseKind, chordQualities],
+    [difficulty, sessionTotal, replay, clefMode, notesPerExercise, exerciseKind, chordQualities],
   );
 
   const handleMidiEvent = useCallback(
@@ -214,6 +247,7 @@ export function useFlashcardSession() {
         const expectedPitch = current.expectedPitches[seqIndexRef.current];
         if (matchPitch(expectedPitch, event.pitch) === 'incorrect') {
           hadErrorRef.current = true;
+          setHadMiss(true);
           if (!retryUntilCorrect) {
             commitResult(current, {
               exercise: current,
@@ -238,12 +272,12 @@ export function useFlashcardSession() {
           return;
         }
 
-        // Última nota acertada: el ejercicio se completa. Solo es 'correct' si
-        // no hubo ningún fallo durante toda la secuencia.
+        // Última nota acertada: 'correct' si no hubo fallos; si los hubo (con
+        // reintento), 'corrected'.
         const result: ExerciseResult = {
           exercise: current,
           playedPitches: [...playedRef.current],
-          result: hadErrorRef.current ? 'incorrect' : 'correct',
+          result: hadErrorRef.current ? 'corrected' : 'correct',
           responseMs: performance.now() - startedAtRef.current,
           hadError: hadErrorRef.current,
         };
@@ -281,6 +315,7 @@ export function useFlashcardSession() {
           playedRef.current = playedPitches;
         }
         hadErrorRef.current = true;
+        setHadMiss(true);
         if (retryUntilCorrect) {
           // Reintento: se espera a que suelte y vuelva a formar el acorde (los
           // note-off ya vacían `pressedSetRef`).
@@ -292,7 +327,7 @@ export function useFlashcardSession() {
       const result: ExerciseResult = {
         exercise: current,
         playedPitches: hadErrorRef.current ? playedRef.current : playedPitches,
-        result: hadErrorRef.current ? 'incorrect' : 'correct',
+        result: matchResult === 'incorrect' ? 'incorrect' : hadErrorRef.current ? 'corrected' : 'correct',
         responseMs: performance.now() - startedAtRef.current,
         hadError: hadErrorRef.current,
       };
@@ -306,18 +341,24 @@ export function useFlashcardSession() {
       return null;
     }
 
-    const correct = results.filter((item) => item.result === 'correct').length;
+    const count = (result: ExerciseResult['result']) =>
+      results.filter((item) => item.result === result).length;
+    const correct = count('correct');
     const averageResponseMs =
       results.reduce((sum, item) => sum + item.responseMs, 0) / results.length;
 
     return {
       total: results.length,
       correct,
+      corrected: count('corrected'),
+      failed: count('incorrect'),
       accuracy: Math.round((correct / results.length) * 100),
       averageResponseMs,
+      toughest: toughestCards(results),
+      practiceUsed,
       results,
     };
-  }, [phase, results]);
+  }, [phase, results, practiceUsed]);
 
   return {
     difficulty,
@@ -325,6 +366,7 @@ export function useFlashcardSession() {
     setDifficultyId,
     sessionLength,
     setSessionLength,
+    sessionTotal,
     clefMode,
     setClefMode,
     notesPerExercise,
@@ -341,11 +383,26 @@ export function useFlashcardSession() {
     exercise,
     seqIndex,
     missedPitches,
+    hadMiss,
     lastResult,
     results,
     summary,
     startSession,
+    repeatMisses,
     resetSession,
     handleMidiEvent,
   };
+}
+
+/** Las tarjetas que más veces no salieron a la primera (máx. 3, al menos 1 fallo). */
+function toughestCards(results: ExerciseResult[]): SessionSummary['toughest'] {
+  const tally = new Map<string, { exercise: FlashcardExercise; misses: number }>();
+  for (const item of results) {
+    if (item.result === 'correct') continue;
+    const key = item.exercise.label ?? item.exercise.expectedPitches.join(',');
+    const entry = tally.get(key) ?? { exercise: item.exercise, misses: 0 };
+    entry.misses += 1;
+    tally.set(key, entry);
+  }
+  return [...tally.values()].sort((a, b) => b.misses - a.misses).slice(0, 3);
 }

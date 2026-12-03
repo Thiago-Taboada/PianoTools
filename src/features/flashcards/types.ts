@@ -1,5 +1,4 @@
 import type { Clef } from '../../core/music/types';
-import type { MatchResult } from '../../core/evaluation/NoteMatcher';
 import type { ChordQuality } from '../../core/music/chords';
 
 /**
@@ -51,20 +50,28 @@ export interface FlashcardExercise {
 export interface ExerciseResult {
   exercise: FlashcardExercise;
   playedPitches: number[];
-  result: MatchResult;
-  responseMs: number;
   /**
-   * `true` si hubo al menos un intento incorrecto durante el ejercicio. En
-   * secuencia, un solo fallo deja el resultado final en `'incorrect'` aunque la
-   * secuencia se complete. En simultáneos equivale a `result === 'incorrect'`.
+   * `'correct'` = a la primera; `'corrected'` = acertada tras fallar (con
+   * reintento); `'incorrect'` = fallada sin reintento.
    */
+  result: 'correct' | 'corrected' | 'incorrect';
+  responseMs: number;
+  /** `true` si hubo al menos un intento incorrecto (`corrected` o `incorrect`). */
   hadError: boolean;
 }
 
 export interface SessionSummary {
   total: number;
+  /** A la primera. */
   correct: number;
+  corrected: number;
+  failed: number;
+  /** % a la primera. */
   accuracy: number;
   averageResponseMs: number;
+  /** Tarjetas que más costaron (no salieron a la primera), de más a menos. */
+  toughest: { exercise: FlashcardExercise; misses: number }[];
+  /** El modo práctica estuvo activo en algún momento de la sesión. */
+  practiceUsed: boolean;
   results: ExerciseResult[];
 }

@@ -98,7 +98,8 @@
 }
 
 .withGraphic .name {
-  font-size: 0.58rem;
+  /* 11px: mínimo legible. */
+  font-size: 0.6875rem;
   letter-spacing: 0.12em;
 }
 

@@ -108,12 +108,60 @@ function sameSequence(a: number[], b: number[]): boolean {
   return a.length === b.length && a.every((pitch, index) => pitch === b[index]);
 }
 
+function chordWidth(quality: ChordQuality): number {
+  return Math.max(...CHORD_INTERVALS[quality]);
+}
+
+/**
+ * Raíces posibles de un acorde de ancho `width`: TODAS sus notas dentro del
+ * pentagrama de la clave (`pitchesForClefRange`) y el acorde tocando la zona
+ * elegida (la raíz puede quedar hasta `width` por debajo de ella). Así
+ * «Central» en sol da raíces Do4–Sol4 y en fa Sib2–Fa3, con acordes que suben
+ * hasta el Do central; en vez de una sola raíz cuando la zona es estrecha.
+ */
+export function chordRootRange(clef: Clef, difficulty: DifficultyOption, width: number): NoteRange {
+  const zone = difficulty.ranges[clef];
+  const staff = pitchesForClefRange(clef);
+  const min = Math.max(zone.min - width, staff.min);
+  const max = Math.min(zone.max, staff.max - width);
+  // Por si un acorde muy ancho no cabe con esa regla: el pentagrama manda.
+  return min <= max ? { min, max } : { min: staff.min, max: Math.max(staff.min, staff.max - width) };
+}
+
+/**
+ * Tramo real de alturas que pueden sonar con estos ajustes: el rango de notas
+ * sueltas o, en acordes, de la raíz más grave a la nota más aguda de cualquier
+ * calidad elegida. Es lo que muestra la perilla.
+ */
+export function playableRange(
+  difficulty: DifficultyOption,
+  clefMode: ClefMode,
+  exerciseKind: ExerciseKind,
+  chordQualities: ChordQuality[],
+): NoteRange {
+  if (exerciseKind !== 'chords') {
+    return rangeForClefMode(difficulty, clefMode);
+  }
+  const qualities = chordQualities.length > 0 ? chordQualities : DEFAULT_CHORD_QUALITIES;
+  const clefs: Clef[] = clefMode === 'both' ? ['treble', 'bass'] : [clefMode];
+  const spans = clefs.flatMap((clef) =>
+    qualities.map((quality) => {
+      const width = chordWidth(quality);
+      const roots = chordRootRange(clef, difficulty, width);
+      return { min: roots.min, max: roots.max + width };
+    }),
+  );
+  return {
+    min: Math.min(...spans.map((span) => span.min)),
+    max: Math.max(...spans.map((span) => span.max)),
+  };
+}
+
 function createChordExercise(
   difficulty: DifficultyOption,
   options: CreateExerciseOptions,
 ): FlashcardExercise {
   const clef = resolveClef(options.clefMode);
-  const range = resolveRange(clef, difficulty);
 
   const available =
     options.chordQualities && options.chordQualities.length > 0
@@ -121,9 +169,8 @@ function createChordExercise(
       : DEFAULT_CHORD_QUALITIES;
 
   const pickRoot = (quality: ChordQuality): number => {
-    const width = Math.max(...CHORD_INTERVALS[quality]);
-    const rootMax = Math.max(range.min, range.max - width);
-    return range.min + Math.floor(Math.random() * (rootMax - range.min + 1));
+    const roots = chordRootRange(clef, difficulty, chordWidth(quality));
+    return roots.min + Math.floor(Math.random() * (roots.max - roots.min + 1));
   };
 
   const pickChord = () => {

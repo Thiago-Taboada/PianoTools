@@ -83,7 +83,8 @@
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  font-size: 0.66rem;
+  /* 11px: mínimo legible. */
+  font-size: 0.6875rem;
   letter-spacing: 0.1em;
   color: var(--muted);
   cursor: pointer;

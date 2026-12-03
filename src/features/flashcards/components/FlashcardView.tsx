@@ -5,7 +5,7 @@ import {
   DIFFICULTIES,
   getDifficulty,
   MAX_NOTES,
-  rangeForClefMode,
+  playableRange,
   MIN_NOTES,
 } from '../services/exerciseGenerator';
 import { ClefSelector } from '../../../components/ClefSelector/ClefSelector';
@@ -35,9 +35,9 @@ interface FlashcardViewProps {
   session: Session;
 }
 
-type StatusTone = 'ok' | 'bad' | 'neutral';
+type StatusTone = 'ok' | 'warn' | 'bad' | 'neutral';
 
-/** Línea de estado del LCD: una frase con su tono (piloto verde, rojo o apagado). */
+/** Línea de estado del LCD: una frase con su tono (piloto verde, ámbar, rojo o apagado). */
 function describeStatus({
   phase,
   exercise,
@@ -47,12 +47,17 @@ function describeStatus({
   retryUntilCorrect,
 }: Session): { tone: StatusTone; text: string } | null {
   if (lastResult) {
-    return lastResult.result === 'correct'
-      ? { tone: 'ok', text: `Correcto · ${describeExercise(lastResult.exercise)}` }
-      : {
-          tone: 'bad',
-          text: `Incorrecto · era ${describeExercise(lastResult.exercise)} · tocaste ${formatPitches(lastResult.playedPitches, ', ')}`,
-        };
+    const shown = describeExercise(lastResult.exercise);
+    if (lastResult.result === 'correct') {
+      return { tone: 'ok', text: `Correcto · ${shown}` };
+    }
+    if (lastResult.result === 'corrected') {
+      return { tone: 'warn', text: `Corregido · era ${shown}` };
+    }
+    return {
+      tone: 'bad',
+      text: `Incorrecto · era ${shown} · tocaste ${formatPitches(lastResult.playedPitches, ', ')}`,
+    };
   }
   if (phase !== 'waiting' || !exercise) {
     return null;
@@ -126,8 +131,9 @@ export function FlashcardView({ session }: FlashcardViewProps) {
   const busy = phase === 'waiting' || phase === 'feedback';
   const { zoom, zoomIn, zoomOut, canZoomIn, canZoomOut } = useStaffZoom();
   const selectedDifficulty = getDifficulty(difficultyId);
-  // Rango real con la clave elegida (en «Ambas», el de las dos juntas).
-  const selectedRange = rangeForClefMode(selectedDifficulty, clefMode);
+  // Tramo real que puede sonar con la clave elegida (en «Ambas», las dos), y en
+  // acordes desde la raíz más grave a la nota más aguda.
+  const selectedRange = playableRange(selectedDifficulty, clefMode, exerciseKind, chordQualities);
   const isChords = exerciseKind === 'chords';
   const canStart = phase === 'idle' || phase === 'summary';
   const status = describeStatus(session);
@@ -168,6 +174,25 @@ export function FlashcardView({ session }: FlashcardViewProps) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [canStart, startSession, resetSession]);
 
+  // Interruptor de Modo práctica: en la tira y también en la barra de sesión
+  // (ayuda a mitad de sesión).
+  const practiceSwitch = (
+    <label className={styles.switch} title="Resalta las teclas y la digitación sugerida">
+      <input
+        className={styles.switchInput}
+        type="checkbox"
+        aria-label="Modo práctica: resalta las teclas y la digitación sugerida"
+        checked={practiceMode}
+        onChange={(event) => setPracticeMode(event.target.checked)}
+      />
+      <span className={styles.switchTrack}>
+        <span className={styles.switchThumb} />
+      </span>
+      <span className={styles.switchText}>Modo práctica</span>
+    </label>
+  );
+  const rangeText = `${midiToSolfege(selectedRange.min)}–${midiToSolfege(selectedRange.max)}`;
+
   const toggleChordQuality = (id: ChordQuality) => {
     setChordQualities(
       chordQualities.includes(id)
@@ -178,7 +203,46 @@ export function FlashcardView({ session }: FlashcardViewProps) {
 
   return (
     <div className={styles.layout}>
-      <aside className={styles.sidebar}>
+      <aside className={busy ? `${styles.sidebar} ${styles.sidebarSession}` : styles.sidebar}>
+        {busy ? (
+          // Durante la sesión los ajustes se pliegan a una línea de solo lectura:
+          // el alto que liberan es para la pantalla con el pentagrama.
+          <div className={styles.sessionBar}>
+            <dl className={styles.settings}>
+              <div>
+                <dt>Rango</dt>
+                <dd>
+                  {selectedDifficulty.short} · {rangeText}
+                </dd>
+              </div>
+              <div>
+                <dt>Modo</dt>
+                <dd>
+                  {isChords
+                    ? 'Acordes'
+                    : notesPerExercise > 1
+                      ? `${notesPerExercise} notas seguidas`
+                      : 'Notas'}
+                </dd>
+              </div>
+              <div>
+                <dt>Clave</dt>
+                <dd>{clefMode === 'treble' ? 'Clave de sol' : clefMode === 'bass' ? 'Clave de fa' : 'Sol y fa'}</dd>
+              </div>
+            </dl>
+            {practiceSwitch}
+            <button
+              className={styles.ghost}
+              type="button"
+              aria-keyshortcuts="Escape"
+              onClick={resetSession}
+            >
+              Cancelar
+              <kbd className={styles.kbd}>Esc</kbd>
+            </button>
+          </div>
+        ) : (
+          <>
         <div className={styles.strip}>
           <RotarySelector<DifficultyId>
             label="Rango"
@@ -190,7 +254,7 @@ export function FlashcardView({ session }: FlashcardViewProps) {
               label: item.short,
               title: item.label,
             }))}
-            detail={`${midiToSolfege(selectedRange.min)}–${midiToSolfege(selectedRange.max)}`}
+            detail={rangeText}
           />
           <Segmented<ExerciseKind>
             label="Modo de ejercicio"
@@ -203,22 +267,7 @@ export function FlashcardView({ session }: FlashcardViewProps) {
             ]}
           />
           <ClefSelector value={clefMode} disabled={busy} onChange={setClefMode} />
-          <label
-            className={styles.switch}
-            title="Resalta las teclas y la digitación sugerida"
-          >
-            <input
-              className={styles.switchInput}
-              type="checkbox"
-              aria-label="Modo práctica: resalta las teclas y la digitación sugerida"
-              checked={practiceMode}
-              onChange={(event) => setPracticeMode(event.target.checked)}
-            />
-            <span className={styles.switchTrack}>
-              <span className={styles.switchThumb} />
-            </span>
-            <span className={styles.switchText}>Modo práctica</span>
-          </label>
+          {practiceSwitch}
           <div className={styles.actions}>
             {canStart ? (
               <button
@@ -230,17 +279,7 @@ export function FlashcardView({ session }: FlashcardViewProps) {
                 {phase === 'summary' ? 'Nueva sesión' : 'Empezar'}
                 <kbd className={styles.kbd}>Enter</kbd>
               </button>
-            ) : (
-              <button
-                className={styles.ghost}
-                type="button"
-                aria-keyshortcuts="Escape"
-                onClick={resetSession}
-              >
-                Cancelar
-                <kbd className={styles.kbd}>Esc</kbd>
-              </button>
-            )}
+            ) : null}
           </div>
         </div>
         {/* Debajo de la fila, a la derecha: lo secundario. */}
@@ -328,40 +367,53 @@ export function FlashcardView({ session }: FlashcardViewProps) {
             />
           </div>
         ) : null}
+          </>
+        )}
       </aside>
 
       <section className={styles.stage}>
         {phase === 'summary' && summary ? (
-          <SessionSummary summary={summary} />
+          <SessionSummary summary={summary} onRepeatMisses={session.repeatMisses} />
         ) : (
           <div className={styles.paper}>
             {busy ? (
               <p className={styles.counter}>
-                Ejercicio {exerciseNumber} / {sessionLength}
+                Ejercicio {exerciseNumber} / {session.sessionTotal}
               </p>
             ) : null}
-            <div className={styles.zoomControls}>
-              <button
-                type="button"
-                className={styles.zoomButton}
-                aria-label="Reducir partitura"
-                disabled={!canZoomOut}
-                onClick={zoomOut}
+            {exercise ? (
+              <div className={styles.zoomControls}>
+                <button
+                  type="button"
+                  className={styles.zoomButton}
+                  aria-label="Reducir partitura"
+                  disabled={!canZoomOut}
+                  onClick={zoomOut}
+                >
+                  −
+                </button>
+                <button
+                  type="button"
+                  className={styles.zoomButton}
+                  aria-label="Aumentar partitura"
+                  disabled={!canZoomIn}
+                  onClick={zoomIn}
+                >
+                  +
+                </button>
+              </div>
+            ) : null}
+            {exercise ? (
+              // El nombre (acorde o notas) es la respuesta: oculto al primer
+              // intento, visible en modo práctica, tras un fallo o al contestar.
+              // Oculto guarda su hueco para que el pentagrama no salte.
+              <p
+                className={`${styles.chordLabel} ${
+                  practiceMode || session.hadMiss || session.lastResult ? '' : styles.concealed
+                }`}
               >
-                −
-              </button>
-              <button
-                type="button"
-                className={styles.zoomButton}
-                aria-label="Aumentar partitura"
-                disabled={!canZoomIn}
-                onClick={zoomIn}
-              >
-                +
-              </button>
-            </div>
-            {exercise?.label ? (
-              <p className={styles.chordLabel}>{exercise.label}</p>
+                {describeExercise(exercise)}
+              </p>
             ) : null}
             <div className={styles.viewport}>
               {exercise ? (
@@ -374,8 +426,9 @@ export function FlashcardView({ session }: FlashcardViewProps) {
                 />
               ) : (
                 <p className={styles.hint}>
-                  Pulsa Empezar (o Enter) para ver una o varias notas en el pentagrama.
-                  Tócalas en el teclado MIDI o usa A–K en el ordenador.
+                  {exerciseKind === 'chords'
+                    ? 'Pulsa Empezar (o Enter) para ver un acorde en el pentagrama. Toca todas sus notas a la vez en el teclado MIDI o con A–K en el ordenador.'
+                    : 'Pulsa Empezar (o Enter) para ver una o varias notas en el pentagrama. Tócalas en el teclado MIDI o usa A–K en el ordenador.'}
                 </p>
               )}
             </div>

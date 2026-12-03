@@ -1,10 +1,10 @@
 .layout {
   display: grid;
-  /* La tira manda su alto; el LCD se queda con el resto (mínimo 16rem). */
-  grid-template-rows: auto minmax(16rem, 1fr);
+  /* La tira manda su alto; el LCD se queda con el resto (mínimo 12rem). */
+  grid-template-rows: auto minmax(12rem, 1fr);
   gap: 1rem;
   /* Base 0 + flex-grow de .main: la vista mide justo el hueco sobre el teclado
-     y el LCD nunca queda debajo de él; solo bajo 16rem de LCD hace scroll .main. */
+     y el LCD nunca queda debajo de él; solo bajo 12rem de LCD hace scroll .main. */
   height: 0;
 }
 
@@ -18,6 +18,58 @@
   border: 1px solid #000;
   border-radius: 6px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+/* En sesión la tira se pliega a una sola línea. */
+.sidebarSession {
+  padding: 0.5rem 1.1rem;
+}
+
+.sessionBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+}
+
+/* Configuración en curso, solo lectura, en una línea: «Central · Do4–Sol4 ·
+   Notas · Clave de sol». Los valores se entienden solos; las etiquetas (dt)
+   quedan para lectores de pantalla. */
+.settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  margin: 0 auto 0 0;
+}
+
+.settings > div + div::before {
+  content: '·';
+  margin: 0 0.6rem;
+  font-family: var(--font-readout);
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.settings > div {
+  display: flex;
+}
+
+.settings dt {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.settings dd {
+  margin: 0;
+  font-family: var(--font-readout);
+  font-size: 0.85rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--ink);
 }
 
 .strip {
@@ -335,6 +387,11 @@
   background: none;
 }
 
+.flash.warn {
+  --flash: var(--led-warn);
+  background: none;
+}
+
 /* Se mantiene encendido un instante (para verlo de reojo) y luego se apaga. */
 @keyframes flash {
   0%,
@@ -368,6 +425,11 @@
 .bad {
   background: var(--led-bad);
   box-shadow: 0 0 6px var(--led-bad);
+}
+
+.warn {
+  background: var(--led-warn);
+  box-shadow: 0 0 6px var(--led-warn);
 }
 
 .actions {
@@ -445,3 +507,8 @@
   max-width: 34rem;
 }
 
+
+/* Nombre del acorde aún sin contestar: invisible (y fuera del árbol accesible). */
+.concealed {
+  visibility: hidden;
+}
